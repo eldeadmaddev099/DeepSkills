@@ -6,12 +6,13 @@ import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
 import { sources } from './sources.mjs';
 import { extractArchive } from './archive.mjs';
 import { initPlugins, indexPlugins } from './plugins.mjs';
 
 const run = promisify(execFile);
-export const dataDir = path.resolve(process.env.DEEPSKILLS_DATA || '.deepskills');
+export const dataDir = path.resolve(process.env.DEEPSKILLS_DATA || (process.env.VERCEL ? path.join(os.tmpdir(), 'deepskills') : '.deepskills'));
 mkdirSync(dataDir, { recursive: true });
 export const db = new DatabaseSync(path.join(dataDir, 'catalog.sqlite'));
 db.exec(`

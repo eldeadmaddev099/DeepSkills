@@ -4,3 +4,5 @@ dist-plugin/
 .deepskills/
 .agents/skills/
 *.log
+
+.vercel
