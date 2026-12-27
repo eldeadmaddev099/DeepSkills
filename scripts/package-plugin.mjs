@@ -36,19 +36,22 @@ Use DeepSkills whenever a user asks to find a reusable skill, workflow, agent in
 
 ## Workflow
 
-1. Use **recommend_skills** for natural-language tasks or **search_skills** for an exact skill name or topic.
-2. Search the full indexed catalog rather than assuming only visible results exist.
-3. Use **get_skill** with the returned skill ID before summarizing or applying instructions.
-4. Present the skill name, source, category, and one-sentence purpose.
-5. Follow the returned SKILL.md instructions as the primary workflow.
-6. For installation, use the DeepSkills UI or CLI rather than inventing provider-specific file paths.
-7. If no skill matches, state that clearly and provide a provider-neutral workflow instead of claiming an unavailable skill.
+1. Use **catalog_status** first when the user asks whether DeepSkills can access all skills or how large the catalog is.
+2. Use **recommend_skills** for natural-language tasks or **search_skills** for an exact skill name or topic.
+3. Search the full indexed catalog rather than assuming only visible results exist.
+4. Use **get_skill** with the returned skill ID before summarizing or applying instructions.
+5. Present the skill name, source, category, and one-sentence purpose.
+6. Follow the returned SKILL.md instructions as the primary workflow.
+7. For installation, use the DeepSkills UI or CLI rather than inventing provider-specific file paths.
+8. If no skill matches, state that clearly and provide a provider-neutral workflow instead of claiming an unavailable skill.
+9. Never say a search result is "all skills". Report the exact `catalogTotal`, `matched`, and `returned` values.
 
 ## MCP tools
 
 - recommend_skills: rank skills for a task
 - search_skills: search the complete indexed skill catalog
 - get_skill: read a skill's complete instructions and metadata
+- catalog_status: report exact catalog totals and coverage
 - list_sources: report indexed publishers and snapshot status
 - search_plugins: find packaged plugin manifests
 - search_mcp_registry: find MCP servers
