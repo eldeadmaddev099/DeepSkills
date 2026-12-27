@@ -1,114 +1,225 @@
 # DeepSkills
 
-A local workspace for discovering, inspecting and installing AI agent skills. DeepSkills combines a searchable skill index, curated skillsets, plugin manifests and the public MCP registry in one interface. It also exposes a CLI and a stdio MCP server for agents.
+DeepSkills is a local catalog for discovering, inspecting and installing reusable AI agent skills. It combines a searchable library, curated skillsets, plugin metadata and the public MCP registry with a local CLI and MCP server.
 
-## Run in VS Code
+> Local-first: DeepSkills runs on `127.0.0.1`, keeps source snapshots locally, and never requires a hosted account for catalog search.
 
-Install Node.js 22.13 or later, open this folder in VS Code and run these commands in the integrated terminal.
+## Quick Start
+
+### Requirements
+
+- Windows 10 or 11
+- Node.js 22.13 or newer
+- PowerShell
+- An MCP-compatible AI application, optional
+
+Verify Node.js:
 
 ```powershell
+node --version
+```
+
+### Install and run
+
+```powershell
+git clone https://github.com/dhuruv18775-boop/DeepSkills.git
+cd DeepSkills
 npm ci
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal, usually http://127.0.0.1:5173. The API runs on port 4173. VS Code tasks are available under **Terminal → Run Task**.
+Open:
 
-For the built application
+- Workspace: http://127.0.0.1:5173
+- Local API: http://127.0.0.1:4173
+
+The development command starts both the React interface and local API. Stop it with `Ctrl+C`.
+
+### Production build
 
 ```powershell
 npm run build
 npm start
 ```
 
-Open http://127.0.0.1:4173. The app runs locally and binds to the loopback interface.
+Open http://127.0.0.1:4173.
 
-## Using the workspace
+## Connect AI Applications
 
-- Search the library, filter by category or publisher, and select a skill to inspect its instructions and source revision.
-- Save skills with the bookmark button. Install a skill into the configured workspace with the install dialog.
-- Skillsets group selected workflows. Plugins show indexed publisher manifests and their associated skills. Full plugin installation uses the publisher's host-specific instructions.
-- MCP tools search the public MCP registry live. Connection metadata is displayed for use with a compatible client.
-- Manage sources from the sidebar to refresh snapshots. Refreshing can take several minutes for large repositories.
-
-The default install destination is this repository's `.agents/skills`. Set `DEEPSKILLS_WORKSPACE` to target another project.
+From the DeepSkills folder, run:
 
 ```powershell
-$env:DEEPSKILLS_WORKSPACE = "C:\\Projects\\MyProject"
+& '.\scripts\Connect-DeepSkills.ps1'
+```
+
+The installer detects supported local applications and adds a `deepskills` stdio MCP entry.
+
+Preview every planned change without writing files:
+
+```powershell
+& '.\scripts\Connect-DeepSkills.ps1' -Preview
+```
+
+Process every supported host:
+
+```powershell
+& '.\scripts\Connect-DeepSkills.ps1' -All
+```
+
+Limit setup to named clients:
+
+```powershell
+& '.\scripts\Connect-DeepSkills.ps1' -Client 'VS Code','Codex','Claude Desktop'
+```
+
+Existing MCP entries are preserved. Existing `deepskills` entries are skipped. Changed configuration files receive timestamped backups, and unreadable files are left unchanged. Restart affected applications after setup.
+
+### Supported integrations
+
+- Claude Desktop, including Microsoft Store package installs
+- Claude Code
+- Codex
+- Cursor
+- VS Code and VS Code Insiders
+- Gemini CLI
+- Cline
+- Windsurf
+- OpenCode
+
+Custom profiles and WSL environments may require manual setup. Hosted web-only AI services need the provider's own remote connector setup.
+
+## Using the Workspace
+
+1. Search the library by skill name, workflow or category.
+2. Select a result to inspect instructions and source metadata.
+3. Bookmark useful skills.
+4. Install a skill into your workspace with the install dialog.
+5. Refresh sources to synchronize the latest catalog snapshot.
+
+The default skill destination is `.agents/skills`. Target another project with:
+
+```powershell
+$env:DEEPSKILLS_WORKSPACE = 'C:\Projects\MyProject'
 npm start
 ```
 
-Existing skill directories are preserved when names collide. Installing copies the complete skill directory from the indexed revision. A bundled metadata snapshot makes browsing available immediately. Full instructions and files are fetched from the publisher when a local snapshot is unavailable.
-
-## CLI
+## CLI Reference
 
 ```powershell
 npm run cli -- search "frontend design"
 npm run cli -- recommend "Create a React dashboard"
 npm run cli -- show <skill-id>
-npm run cli -- install <skill-id> "C:\\Projects\\MyProject"
+npm run cli -- install <skill-id> "C:\Projects\MyProject"
 npm run cli -- sources
 npm run sync -- openai vercel
 ```
 
-Run `npm run sync` to refresh every configured source. Source definitions live in `server/sources.mjs`. Each indexed record retains its upstream repository, file path and commit revision.
+CLI data is designed to be scriptable: search and recommendation commands output structured JSON.
 
-## Agent integration
-
-### Windows one-command connection
-
-After `npm ci`, run this in PowerShell
+Refresh every configured source:
 
 ```powershell
-& 'I:\DeepSkills\scripts\Connect-DeepSkills.ps1'
+npm run sync
 ```
 
-Use `-Preview` to see planned changes without writing files.
+Source definitions live in `server/sources.mjs`.
 
-```powershell
-& 'I:\DeepSkills\scripts\Connect-DeepSkills.ps1' -Preview
-```
+## MCP Tools
 
-The script detects supported installed apps and existing configuration files. It adds a `deepskills` MCP entry for Claude Desktop, Claude Code, Codex, Cursor, VS Code, VS Code Insiders, Gemini CLI, Cline, Windsurf and OpenCode where detected. Use `-All` to process every supported host, or `-Client 'VS Code','Codex'` to limit setup to named clients. Existing entries are left intact. Existing DeepSkills entries are skipped. Changed files receive timestamped backups. Unreadable configurations are skipped. Restart affected apps after connecting.
+The local stdio server is `server/mcp-entry.mjs` and exposes:
 
-Detection covers standard Windows locations and CLI commands. Custom profiles, WSL environments, and other clients may require manual setup. ChatGPT web and other hosted services require a separately hosted connector and the service's own setup flow.
+- `search_skills`: search the complete indexed catalog
+- `recommend_skills`: rank skills for a natural-language task
+- `get_skill`: read a skill and its source metadata
+- `list_sources`: list source snapshot status
+- `search_plugins`: search packaged publisher plugins
+- `search_mcp_registry`: search the public MCP registry
 
-### Local plugin package
-
-```powershell
-npm run plugin:package
-```
-
-This generates Claude Code and Codex-compatible local plugin manifests and marketplaces under `dist-plugin`. The package points to this workspace's MCP entry, so regenerate it if the workspace moves. For Claude Code, load it with
-
-```powershell
-claude --plugin-dir 'I:\DeepSkills\dist-plugin\deepskills'
-```
-
-For Codex, add the local marketplace using `codex plugin marketplace add I:\DeepSkills\dist-plugin` and install DeepSkills from the plugin directory. Choose the plugin or the direct MCP connection for a given client to avoid duplicate tools.
-
-The local stdio MCP server exposes `search_skills`, `recommend_skills`, `get_skill`, `list_sources`, `search_plugins` and `search_mcp_registry`. Configure your MCP client to launch Node with the absolute path to `server/mcp-entry.mjs`.
+Generic MCP configuration:
 
 ```json
 {
   "mcpServers": {
     "deepskills": {
-      "command": "node",
+      "command": "C:\\Program Files\\nodejs\\node.exe",
       "args": ["I:/DeepSkills/server/mcp-entry.mjs"]
     }
   }
 }
 ```
 
-The exact configuration location depends on the client. The MCP endpoint provides discovery and instruction retrieval. Installation remains an explicit CLI or UI action.
+Use the absolute workspace path in provider configurations. Installation is an explicit UI or CLI action; MCP discovery does not overwrite project files automatically.
 
-## Architecture
+## Plugin Package
 
-- React and Vite serve the workspace interface.
-- Express provides the local HTTP API.
-- SQLite FTS5 provides indexed prefix search and ranked recommendations.
-- Publisher snapshots and local state live in `.deepskills`. Set `DEEPSKILLS_DATA` to change that directory.
-- `catalog/seed.json` contains source metadata and plugin manifests. Upstream instructions remain in their original repositories.
-- Source refresh downloads a pinned GitHub archive and indexes skill and plugin metadata.
+Create Claude and Codex-compatible local manifests:
+
+```powershell
+npm run plugin:package
+```
+
+Output: `dist-plugin`.
+
+Close applications that access the plugin directory if Windows reports an output lock, then regenerate the package.
+
+## Development
+
+```powershell
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+Key directories:
+
+- `src/`: React workspace and terminal-compatible UI styles
+- `server/`: Express API, catalog, CLI and MCP server
+- `scripts/`: host detection, setup, packaging and benchmarks
+- `test/`: Node test suite
+- `catalog/`: seed metadata and plugin records
+- `.agents/skills/deepskills/`: provider-neutral DeepSkills usage skill
+
+Run source synchronization manually:
+
+```powershell
+npm run sync
+```
+
+Set custom data paths:
+
+```powershell
+$env:DEEPSKILLS_DATA = 'C:\DeepSkillsData'
+$env:DEEPSKILLS_WORKSPACE = 'C:\Projects\MyProject'
+```
+
+## Troubleshooting
+
+**Claude does not show DeepSkills**
+
+1. Run `Connect-DeepSkills.ps1` without `-Preview`.
+2. Fully quit and reopen Claude Desktop.
+3. Check Claude's Developer or Local MCP Servers settings.
+
+**The setup banner wraps**
+
+Wide terminals receive the full ASCII banner. Terminals narrower than 100 columns receive a compact violet wordmark and the same status layout.
+
+**An MCP entry already exists**
+
+The setup intentionally skips existing `deepskills` entries so it does not replace working provider configuration.
+
+**A plugin directory is locked**
+
+Close Claude, VS Code or another client that may hold the `dist-plugin` directory open, then run `npm run plugin:package` again.
+
+**No matching skills appear**
+
+Refresh a source from the workspace sidebar or run:
+
+```powershell
+npm run sync
+```
 
 ## Verification
 
@@ -118,8 +229,6 @@ npm run build
 node scripts/benchmark.mjs
 ```
 
-The benchmark measures local search latency after warm-up. It does not establish a 100× improvement over another product. A comparative benchmark would require a defined baseline and equivalent queries.
+## Project Scope
 
-## Scope
-
-This release targets a single local workspace. Hosted multi-user accounts, publishing, native installation of complete plugins, automatic MCP server configuration and a comparative performance evaluation remain future work. Source availability and licenses are governed by the respective publishers.
+DeepSkills provides local discovery and integration for AI agent skills. Hosted accounts, marketplace publishing and automatic remote plugin installation require provider-specific setup and are outside the local setup scope.

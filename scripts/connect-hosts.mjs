@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 import { hostDefinitions, applyHost } from './host-config.mjs';
+import { theme, color, printBanner } from './cli-theme.mjs';
 const args = process.argv.slice(2);
 const preview = args.includes('--preview');
 const all = args.includes('--all');
@@ -11,11 +12,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const server = path.join(root, 'server', 'mcp-entry.mjs');
 await fs.access(server);
 try {
+  const columns = process.stdout.columns || 80;
   const banner = await fs.readFile(path.join(root, 'banner.txt'), 'utf8');
-  console.log(banner.trimEnd());
-  console.log('  UNIVERSAL MCP SETUP');
+  printBanner(banner, columns);
+  console.log(color('  UNIVERSAL MCP SETUP', theme.violetStrong));
 } catch {}
-console.log('  ' + (preview ? 'PREVIEW MODE' : 'CONNECTING HOSTS'));
+console.log(color('  ' + (preview ? 'PREVIEW MODE' : 'CONNECTING HOSTS'), theme.yellow));
 console.log('');
 const hosts = await hostDefinitions();
 let connected = 0;
@@ -31,8 +33,10 @@ for (const host of hosts) {
     if (result.status === 'would connect') planned++;
     if (result.status === 'connected') connected++;
     if (result.status === 'already configured') skipped++;
-    console.log('  ' + (result.status === 'connected' ? '+' : result.status === 'already configured' ? '=' : '~') + '  ' + host.label.padEnd(18) + result.status);
-    if (result.backup) console.log('     backup  ' + result.backup);
+    const marker = result.status === 'connected' ? '+' : result.status === 'already configured' ? '=' : '~';
+    const markerColor = result.status === 'connected' ? theme.green : result.status === 'already configured' ? theme.muted : theme.yellow;
+    console.log(color('  ' + marker, markerColor) + color('  ' + host.label.padEnd(21), theme.text) + color(result.status, markerColor));
+    if (result.backup) console.log(color('     backup  ' + result.backup, theme.muted));
   } catch (e) {
     skipped++;
     console.error('  !  ' + host.label.padEnd(18) + 'skipped - ' + e.message);
@@ -40,6 +44,6 @@ for (const host of hosts) {
   }
 }
 console.log('');
-console.log('  Summary  ' + connected + ' connected  /  ' + planned + ' to connect  /  ' + skipped + ' unchanged or skipped');
-console.log('  Restart affected apps to load DeepSkills.');
+console.log(color('  Summary  ', theme.violetStrong) + color(connected + ' connected', theme.green) + '  /  ' + color(planned + ' to connect', theme.yellow) + '  /  ' + color(skipped + ' unchanged or skipped', theme.muted));
+console.log(color('  Restart affected apps to load DeepSkills.', theme.text));
 console.log('');

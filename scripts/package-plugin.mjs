@@ -6,8 +6,14 @@ const out = path.join(root, 'dist-plugin');
 const plugin = path.join(out, 'deepskills');
 async function write(relative, value) {
   const file = path.join(out, relative);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, typeof value === 'string' ? value : JSON.stringify(value, null, 2) + '\n');
+  const content = typeof value === 'string' ? value : JSON.stringify(value, null, 2) + '\n';
+  try {
+    await fs.writeFile(file, content);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, content);
+  }
 }
 const manifest = { name: 'deepskills', version: '1.0.0', description: 'Discover and use the DeepSkills catalog.' };
 await write('deepskills/.claude-plugin/plugin.json', manifest);
@@ -19,15 +25,35 @@ await write('deepskills/.codex-plugin/plugin.json', {
 });
 // Local package deliberately points to the installed workspace runtime.
 await write('deepskills/.mcp.json', { mcpServers: { deepskills: { command: process.execPath, args: [path.join(root, 'server', 'mcp-entry.mjs')] } } });
-await write('deepskills/skills/discover-skills/SKILL.md', `---
-name: discover-skills
-description: Find relevant reusable workflows in the DeepSkills catalog for a task.
+await write('deepskills/skills/deepskills/SKILL.md', `---
+name: deepskills
+description: Discover, inspect, install and apply reusable DeepSkills capabilities across AI applications.
 ---
 
-Use the DeepSkills MCP tools to discover relevant capabilities.
-Start with recommend_skills for a natural-language task or search_skills for a precise query.
-Use get_skill with the returned ID to read the selected instructions and source metadata.
-Explain which skill you selected and follow the host's normal workflow for using it.
+# DeepSkills
+
+Use DeepSkills whenever a user asks to find a reusable skill, workflow, agent instruction, plugin, or MCP capability.
+
+## Workflow
+
+1. Use **recommend_skills** for natural-language tasks or **search_skills** for an exact skill name or topic.
+2. Search the full indexed catalog rather than assuming only visible results exist.
+3. Use **get_skill** with the returned skill ID before summarizing or applying instructions.
+4. Present the skill name, source, category, and one-sentence purpose.
+5. Follow the returned SKILL.md instructions as the primary workflow.
+6. For installation, use the DeepSkills UI or CLI rather than inventing provider-specific file paths.
+7. If no skill matches, state that clearly and provide a provider-neutral workflow instead of claiming an unavailable skill.
+
+## MCP tools
+
+- recommend_skills: rank skills for a task
+- search_skills: search the complete indexed skill catalog
+- get_skill: read a skill's complete instructions and metadata
+- list_sources: report indexed publishers and snapshot status
+- search_plugins: find packaged plugin manifests
+- search_mcp_registry: find MCP servers
+
+Never expose internal IDs as the user's only result. Always provide a useful name and description.
 `);
 await write('.claude-plugin/marketplace.json', { name: 'deepskills-local', owner: { name: 'DeepSkills' },
   plugins: [{ name: 'deepskills', source: './deepskills', description: manifest.description }] });

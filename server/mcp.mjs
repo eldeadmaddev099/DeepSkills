@@ -7,9 +7,9 @@ import { searchTools } from './registry.mjs';
 const tools = [
   { name: 'search_plugins', description: 'Search indexed plugin manifests.', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
   { name: 'search_mcp_registry', description: 'Search the public MCP server registry.', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
-  { name: 'recommend_skills', description: 'Rank candidate skills for a natural-language task.', inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'] } },
-  { name: 'search_skills', description: 'Search the local DeepSkills index for relevant skills.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, category: { type: 'string' } }, required: ['query'] } },
-  { name: 'get_skill', description: 'Read a skill and its source metadata by ID.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  { name: 'recommend_skills', description: 'Rank relevant skills from the complete DeepSkills catalog for a natural-language task. Use get_skill to open the selected result.', inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'] } },
+  { name: 'search_skills', description: 'Search the complete local DeepSkills catalog by name or topic. Results include skill IDs that can be opened with get_skill.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, category: { type: 'string' } }, required: ['query'] } },
+  { name: 'get_skill', description: 'Open the complete SKILL.md instructions and source metadata for any indexed skill ID returned by search_skills or recommend_skills.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'list_sources', description: 'List indexed skill sources and their snapshot status.', inputSchema: { type: 'object', properties: {} } },
 ];
 async function handle(msg) {

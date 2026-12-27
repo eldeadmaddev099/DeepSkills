@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { search, recommend, getSkill, skillContent, installSkill, stats, syncSource } from './catalog.mjs';
 import { sources } from './sources.mjs';
+import { theme, color, printBanner } from '../scripts/cli-theme.mjs';
 const [command = 'help', ...args] = process.argv.slice(2);
 try {
   switch (command) {
@@ -27,14 +28,18 @@ try {
       break;
     }
       default: {
-        try { console.log((await fs.readFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'banner.txt'), 'utf8')).trimEnd()); } catch {}
-        console.log('\n  DeepSkills CLI');
-        console.log('  search <query>         Search the skill library');
-        console.log('  recommend <task>       Rank skills for a task');
-        console.log('  show <id>             Print skill instructions');
-        console.log('  install <id> [path]    Install a skill');
-        console.log('  sources               List configured sources');
-        console.log('  sync [source-id ...]   Refresh skill sources');
+        try {
+          const columns = process.stdout.columns || 80;
+          const banner = await fs.readFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'banner.txt'), 'utf8');
+          printBanner(banner, columns);
+        } catch {}
+        console.log('\n' + color('  DeepSkills CLI', theme.violetStrong));
+        console.log(color('  search <query>', theme.text) + color('         Search the skill library', theme.muted));
+        console.log(color('  recommend <task>', theme.text) + color('       Rank skills for a task', theme.muted));
+        console.log(color('  show <id>', theme.text) + color('             Print skill instructions', theme.muted));
+        console.log(color('  install <id> [path]', theme.text) + color('    Install a skill', theme.muted));
+        console.log(color('  sources', theme.text) + color('               List configured sources', theme.muted));
+        console.log(color('  sync [source-id ...]', theme.text) + color('   Refresh skill sources', theme.muted));
         break;
       }
   }

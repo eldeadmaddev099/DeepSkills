@@ -19,11 +19,18 @@ export async function hostDefinitions({ home = os.homedir(), appData = process.e
     }
   } catch {}
   const desktop = path.join(appData, 'Claude', 'claude_desktop_config.json');
+  const storeHosts = [...new Set(store)].map((file, index) => ({
+    id: 'claude-desktop-store',
+    label: 'Claude Desktop (Microsoft Store)',
+    file,
+    key: 'mcpServers',
+  }));
   const openDir = path.join(home, '.config', 'opencode');
   const openJsonc = path.join(openDir, 'opencode.jsonc');
   const openJson = path.join(openDir, 'opencode.json');
   return [
-    { id: 'claude-desktop', label: 'Claude Desktop', file: await exists(desktop) ? desktop : store[0] || desktop, key: 'mcpServers' },
+    { id: 'claude-desktop', label: 'Claude Desktop', file: desktop, key: 'mcpServers' },
+    ...storeHosts,
     { id: 'claude-code', label: 'Claude Code', file: path.join(home, '.claude.json'), key: 'mcpServers' },
     { id: 'codex', label: 'Codex', file: path.join(codexHome || path.join(home, '.codex'), 'config.toml'), format: 'toml' },
     { id: 'cursor', label: 'Cursor', file: path.join(home, '.cursor', 'mcp.json'), key: 'mcpServers' },
