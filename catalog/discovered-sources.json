@@ -1,0 +1,181 @@
+{
+  "limit": 100,
+  "discovered": [
+    {
+      "repo": "anthropics/skills",
+      "name": "skills",
+      "fullName": "anthropics/skills",
+      "description": "Public repository for Agent Skills",
+      "homepage": "",
+      "license": null,
+      "stars": 212649,
+      "pushedAt": "2026-12-22T19:50:01Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "anthropics/claude-cookbooks",
+      "name": "claude-cookbooks",
+      "fullName": "anthropics/claude-cookbooks",
+      "description": "A collection of notebooks/recipes showcasing some fun and effective ways of using Claude.",
+      "homepage": "",
+      "license": "MIT",
+      "stars": 56868,
+      "pushedAt": "2026-12-22T18:36:35Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "anthropics/knowledge-work-plugins",
+      "name": "knowledge-work-plugins",
+      "fullName": "anthropics/knowledge-work-plugins",
+      "description": "Open source repository of plugins primarily intended for knowledge workers to use in Claude Cowork",
+      "homepage": "",
+      "license": "Apache-2.0",
+      "stars": 38674,
+      "pushedAt": "2026-12-18T19:16:27Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "openai/skills",
+      "name": "skills",
+      "fullName": "openai/skills",
+      "description": "Skills Catalog for Codex",
+      "homepage": "",
+      "license": null,
+      "stars": 30838,
+      "pushedAt": "2026-10-28T17:31:41Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "vercel-labs/agent-skills",
+      "name": "agent-skills",
+      "fullName": "vercel-labs/agent-skills",
+      "description": "Vercel's official collection of agent skills",
+      "homepage": "https://skills.sh/vercel-labs/agent-skills",
+      "license": null,
+      "stars": 36411,
+      "pushedAt": "2026-12-11T12:34:38Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "vercel-labs/skills",
+      "name": "skills",
+      "fullName": "vercel-labs/skills",
+      "description": "The open agent skills tool - npx skills",
+      "homepage": "https://skills.sh",
+      "license": "MIT",
+      "stars": 45285,
+      "pushedAt": "2026-12-23T06:25:26Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "github/awesome-copilot",
+      "name": "awesome-copilot",
+      "fullName": "github/awesome-copilot",
+      "description": "Community-contributed instructions, agents, skills, and configurations to help you make the most of GitHub Copilot.",
+      "homepage": "https://awesome-copilot.github.com/",
+      "license": "MIT",
+      "stars": 42469,
+      "pushedAt": "2026-12-25T20:42:20Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "microsoft/skills",
+      "name": "skills",
+      "fullName": "microsoft/skills",
+      "description": "Skills, MCP servers, Custom Agents, Agents.md for SDKs to ground Coding Agents",
+      "homepage": "https://microsoft.github.io/skills/",
+      "license": "MIT",
+      "stars": 3383,
+      "pushedAt": "2026-12-25T11:04:04Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "huggingface/skills",
+      "name": "skills",
+      "fullName": "huggingface/skills",
+      "description": "Give your agents the power of the Hugging Face ecosystem",
+      "homepage": "https://huggingface.co",
+      "license": "Apache-2.0",
+      "stars": 11573,
+      "pushedAt": "2026-12-17T13:46:03Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "obra/superpowers",
+      "name": "superpowers",
+      "fullName": "obra/superpowers",
+      "description": "An agentic skills framework & software development methodology that works.",
+      "homepage": "",
+      "license": "MIT",
+      "stars": 344269,
+      "pushedAt": "2026-12-25T21:18:50Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "expo/skills",
+      "name": "skills",
+      "fullName": "expo/skills",
+      "description": "A collection of AI agent skills for working with Expo projects and Expo Application Services",
+      "homepage": "",
+      "license": "MIT",
+      "stars": 4471,
+      "pushedAt": "2026-12-18T20:21:14Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "google-gemini/gemini-cli",
+      "name": "gemini-cli",
+      "fullName": "google-gemini/gemini-cli",
+      "description": "An open-source AI agent that brings the power of Gemini directly into your terminal.",
+      "homepage": "https://geminicli.com",
+      "license": "Apache-2.0",
+      "stars": 110301,
+      "pushedAt": "2026-12-24T01:27:37Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "langchain-ai/langchain",
+      "name": "langchain",
+      "fullName": "langchain-ai/langchain",
+      "description": "The agent engineering platform.",
+      "homepage": "https://docs.langchain.com/langchain/",
+      "license": "MIT",
+      "stars": 151238,
+      "pushedAt": "2026-12-27T09:36:12Z",
+      "defaultBranch": "master"
+    },
+    {
+      "repo": "assafelovic/gpt-researcher",
+      "name": "gpt-researcher",
+      "fullName": "assafelovic/gpt-researcher",
+      "description": "An autonomous agent that conducts deep research on any data using any LLM providers",
+      "homepage": "https://gptr.dev",
+      "license": "Apache-2.0",
+      "stars": 31364,
+      "pushedAt": "2026-12-27T10:02:39Z",
+      "defaultBranch": "main"
+    },
+    {
+      "repo": "ethereum-lists/chains",
+      "name": "chains",
+      "fullName": "ethereum-lists/chains",
+      "description": "provides metadata for chains",
+      "homepage": "https://chainid.network",
+      "license": "MIT",
+      "stars": 9835,
+      "pushedAt": "2026-12-18T10:00:03Z",
+      "defaultBranch": "master"
+    },
+    {
+      "repo": "modelcontextprotocol/servers",
+      "name": "servers",
+      "fullName": "modelcontextprotocol/servers",
+      "description": "Model Context Protocol Reference Servers",
+      "homepage": "https://modelcontextprotocol.io",
+      "license": "NOASSERTION",
+      "stars": 93222,
+      "pushedAt": "2026-12-26T01:33:07Z",
+      "defaultBranch": "main"
+    }
+  ]
+}

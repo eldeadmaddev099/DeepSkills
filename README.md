@@ -186,6 +186,20 @@ Run source synchronization manually:
 npm run sync
 ```
 
+Discover public skill repositories:
+
+```powershell
+npm run catalog:discover
+```
+
+Import validated public `SKILL.md` files from up to 100 repositories:
+
+```powershell
+npm run catalog:crawl
+```
+
+The crawler de-duplicates entries, validates skill frontmatter, downloads public GitHub archives, and records exact archive/import/error counts.
+
 Set custom data paths:
 
 ```powershell

@@ -199,7 +199,7 @@ function App() {
     </aside>
     <div className="shell">
       <header className="topbar"><div className="breadcrumb"><Layers3 size={16}/><span className="compact-brand">DeepSkills</span><span className="workspace-crumb">Workspace</span><ChevronRight size={14}/><b>{{library:'Library',saved:'Saved',collections:'Skillsets',installed:'Installed',plugins:'Plugins',tools:'MCP tools'}[view]}</b></div>
-        <div className="top-actions"><button className="connect-button" aria-label="Connect agents" title="Connect agents" onClick={() => setModal('connect')}><Cable size={15}/> <span>Connect agents</span></button><span className="version">LOCAL</span><button className="icon-button" title="About DeepSkills" onClick={() => setModal('about')}><CircleHelp size={18}/></button></div>
+        <div className="top-actions"><button className="connect-button" aria-label="Connect agents" title="Connect agents" onClick={() => setModal('connect')}><Cable size={15}/> <span>Connect agents</span></button><button className="icon-button" title="About DeepSkills" onClick={() => setModal('about')}><CircleHelp size={18}/></button></div>
       </header>
       <div className="workspace">
         <main className="main">

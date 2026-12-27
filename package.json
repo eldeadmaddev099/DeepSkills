@@ -9,6 +9,8 @@
     "start": "node server/app.mjs",
     "sync": "node server/sync.mjs",
     "cli": "node server/cli.mjs",
+    "catalog:crawl": "node scripts/import-skills-sh.mjs",
+    "catalog:discover": "node scripts/discover-sources.mjs",
     "mcp": "node server/mcp.mjs",
     "plugin:package": "node scripts/package-plugin.mjs",
     "test": "node --test test/*.test.mjs"
