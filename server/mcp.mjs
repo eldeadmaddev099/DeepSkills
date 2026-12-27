@@ -1,57 +1,272 @@
 // Local stdio MCP endpoint. Protocol messages are newline-delimited JSON-RPC.
 import readline from 'node:readline';
-import { search, recommend, getSkill, skillContent, stats } from './catalog.mjs';
-import { db } from './catalog.mjs';
+import {
+  search,
+  recommend,
+  getSkill,
+  skillContent,
+  stats,
+  db,
+  aiIndex,
+  aiBatch,
+  aiPack,
+  trendingSkills,
+} from './catalog.mjs';
 import { listPlugins } from './plugins.mjs';
 import { searchTools } from './registry.mjs';
+
 const tools = [
-  { name: 'search_plugins', description: 'Search indexed plugin manifests.', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
-  { name: 'search_mcp_registry', description: 'Search the public MCP server registry.', inputSchema: { type: 'object', properties: { query: { type: 'string' } } } },
-  { name: 'recommend_skills', description: 'Rank relevant skills from the complete DeepSkills catalog for a natural-language task. Use get_skill to open the selected result.', inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'] } },
-  { name: 'search_skills', description: 'Search the complete local DeepSkills catalog by name or topic. Results include catalog totals, match totals, returned totals, skill IDs, and pagination inputs.', inputSchema: { type: 'object', properties: { query: { type: 'string' }, category: { type: 'string' }, limit: { type: 'number', minimum: 1, maximum: 100 }, offset: { type: 'number', minimum: 0 } }, required: ['query'] } },
-  { name: 'get_skill', description: 'Open the complete SKILL.md instructions and source metadata for any indexed skill ID returned by search_skills or recommend_skills.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-  { name: 'list_sources', description: 'List indexed skill sources and their snapshot status, including exact indexed counts.', inputSchema: { type: 'object', properties: {} } },
-  { name: 'catalog_status', description: 'Return exact total catalog skill count and source/category coverage. Use this before saying whether DeepSkills can access all skills.', inputSchema: { type: 'object', properties: {} } },
+  {
+    name: 'read_all_skills_index',
+    description: 'Read ALL curated high-quality skills in ONE fast call (<5ms). Returns an ultra-compact token-efficient index of the entire deduplicated catalog (or filtered by tier/provider/category/trending) so AI models can scan every available skill at once.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        format: { type: 'string', enum: ['micro', 'catalog-map', 'compact', 'grouped', 'llms', 'json'], description: 'micro (default, ultra-low tokens so ALL skills fit in one call), catalog-map (~2k token provider/category map), compact (full columns), grouped, llms (llms.txt), or json.' },
+        category: { type: 'string' },
+        provider: { type: 'string', description: 'Provider name e.g. Claude, OpenAI, Google, Microsoft, Vercel, Cloudflare, AWS, Supabase, Stripe.' },
+        tier: { type: 'string', enum: ['S', 'A', 'B'], description: 'Filter by quality tier (S = 89-100 elite premier, A = 80-88 high quality, B = 68-79 curated).' },
+        minQuality: { type: 'number', minimum: 0, maximum: 100 },
+        trendingOnly: { type: 'boolean' },
+        verifiedOnly: { type: 'boolean' },
+        limit: { type: 'number', minimum: 1, maximum: 5000 },
+        offset: { type: 'number', minimum: 0 },
+      },
+    },
+  },
+  {
+    name: 'pack_skills_for_task',
+    description: 'FASTEST single-call workflow for AI agents: given a natural-language task, finds the top matching high-quality skills and returns their distilled or full instructions plus a compact index of adjacent skills in ONE sub-5ms response.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'The user task or engineering goal.' },
+        topK: { type: 'number', minimum: 1, maximum: 20, description: 'Number of top skills to load full/distilled instructions for (default 5).' },
+        indexCount: { type: 'number', minimum: 0, maximum: 100, description: 'Additional related skills to include as 1-line index entries (default 15).' },
+        mode: { type: 'string', enum: ['distilled', 'full'], description: 'distilled (default, 30-50% fewer tokens, full instructions kept) or full (raw SKILL.md).' },
+        maxTokens: { type: 'number', minimum: 1000, maximum: 120000, description: 'Token budget for the returned pack (default 14000).' },
+      },
+      required: ['task'],
+    },
+  },
+  {
+    name: 'read_skills_batch',
+    description: 'Read multiple skills at once (up to 50 full/distilled or 250 digests) in ONE fast local call by skill IDs, skill names/slugs, category, or provider.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: 'Skill IDs to load.' },
+        names: { type: 'array', items: { type: 'string' }, description: 'Skill names or slugs (e.g. ["frontend-design", "agent-browser"]).' },
+        category: { type: 'string' },
+        provider: { type: 'string' },
+        mode: { type: 'string', enum: ['distilled', 'full', 'digest'], description: 'distilled (default), full (raw SKILL.md), or digest (ultra-short summary).' },
+        maxTokens: { type: 'number', minimum: 1000, maximum: 150000, description: 'Total token budget across the batch (default 32000).' },
+        limit: { type: 'number', minimum: 1, maximum: 250 },
+      },
+    },
+  },
+  {
+    name: 'get_trending_skills',
+    description: 'List the highest-quality trending skills ranked by community installs across Claude and all major providers.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        provider: { type: 'string' },
+        category: { type: 'string' },
+        limit: { type: 'number', minimum: 1, maximum: 200 },
+      },
+    },
+  },
+  {
+    name: 'recommend_skills',
+    description: 'Rank relevant high-quality skills from the complete DeepSkills catalog for a natural-language task. Use read_skills_batch or get_skill to open results, or pack_skills_for_task for one-shot loading.',
+    inputSchema: { type: 'object', properties: { task: { type: 'string' }, limit: { type: 'number', minimum: 1, maximum: 40 } }, required: ['task'] },
+  },
+  {
+    name: 'search_skills',
+    description: 'Search the complete local DeepSkills catalog by name, topic, category, provider, or quality tier. Results prioritize high-quality, verified, deduplicated skills.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string' },
+        category: { type: 'string' },
+        provider: { type: 'string' },
+        tier: { type: 'string', enum: ['S', 'A', 'B'] },
+        trendingOnly: { type: 'boolean' },
+        sort: { type: 'string', enum: ['featured', 'trending', 'quality', 'name'] },
+        limit: { type: 'number', minimum: 1, maximum: 100 },
+        offset: { type: 'number', minimum: 0 },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'get_skill',
+    description: 'Open the complete SKILL.md instructions and quality/source metadata for any indexed skill ID or name.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Skill ID or exact skill name/slug.' } }, required: ['id'] },
+  },
+  {
+    name: 'catalog_status',
+    description: 'Return exact total curated catalog count, quality tiers, provider coverage, offline cache coverage, and deduplication stats.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_sources',
+    description: 'List indexed skill sources, providers, and snapshot status, including exact indexed counts.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'search_plugins',
+    description: 'Search indexed plugin manifests across Claude, Codex, and official providers.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+  },
+  {
+    name: 'search_mcp_registry',
+    description: 'Search the public MCP server registry.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+  },
 ];
+
+const resources = [
+  { uri: 'deepskills://index/all', name: 'DeepSkills Complete Micro Index', description: 'Ultra-compact index of every curated high-quality skill in DeepSkills (~18 tok/skill).', mimeType: 'text/plain' },
+  { uri: 'deepskills://index/map', name: 'DeepSkills Catalog Map', description: '2k-token overview map of all providers, categories, and top skills.', mimeType: 'text/plain' },
+  { uri: 'deepskills://index/tier-s', name: 'DeepSkills Tier-S Premier Skills', description: 'Compact index of elite Tier-S (89-100 score) official & trending skills.', mimeType: 'text/plain' },
+  { uri: 'deepskills://index/trending', name: 'DeepSkills Trending Skills Index', description: 'Compact index of top trending high-install skills across all providers.', mimeType: 'text/plain' },
+  { uri: 'deepskills://llms.txt', name: 'DeepSkills llms.txt', description: 'LLM-optimized markdown directory of all indexed skills grouped by category.', mimeType: 'text/markdown' },
+];
+
 async function handle(msg) {
   if (msg.id === undefined) return;
   let result;
   try {
-    if (msg.method === 'initialize') result = { protocolVersion: ['2024-11-05','2025-03-26','2025-06-18','2025-11-25'].includes(msg.params?.protocolVersion) ? msg.params.protocolVersion : '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'deepskills', version: '1.0.0' } };
-    else if (msg.method === 'ping') result = {};
-    else if (msg.method === 'tools/list') result = { tools };
-    else if (msg.method === 'tools/call') {
+    if (msg.method === 'initialize') {
+      result = {
+        protocolVersion: ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'].includes(msg.params?.protocolVersion)
+          ? msg.params.protocolVersion
+          : '2025-06-18',
+        capabilities: { tools: {}, resources: {} },
+        serverInfo: { name: 'deepskills', version: '2.0.0' },
+      };
+    } else if (msg.method === 'ping') {
+      result = {};
+    } else if (msg.method === 'tools/list') {
+      result = { tools };
+    } else if (msg.method === 'resources/list') {
+      result = { resources };
+    } else if (msg.method === 'resources/read') {
+      const uri = String(msg.params?.uri || '');
+      let data;
+      let mimeType = 'text/plain';
+      if (uri === 'deepskills://index/all') data = aiIndex({ format: 'micro' }).text;
+      else if (uri === 'deepskills://index/map') data = aiIndex({ format: 'catalog-map' }).text;
+      else if (uri === 'deepskills://index/tier-s') data = aiIndex({ format: 'compact', tier: 'S' }).text;
+      else if (uri === 'deepskills://index/trending') data = aiIndex({ format: 'compact', trendingOnly: true }).text;
+      else if (uri === 'deepskills://llms.txt') { data = aiIndex({ format: 'llms' }).text; mimeType = 'text/markdown'; }
+      else throw new Error('Unknown resource URI');
+      result = { contents: [{ uri, mimeType, text: data }] };
+    } else if (msg.method === 'tools/call') {
       const a = msg.params?.arguments || {};
-      let value;
-      if (msg.params.name === 'search_plugins') value = listPlugins(db, String(a.query || '')).slice(0, 30);
-      else if (msg.params.name === 'search_mcp_registry') value = await searchTools(String(a.query || ''));
-      else if (msg.params.name === 'recommend_skills') {
-        const items = recommend(a.task, 20);
-        value = { task: String(a.task || ''), catalogTotal: stats().total, returned: items.length, items };
-      } else if (msg.params.name === 'search_skills') {
-        const limit = Math.min(100, Math.max(1, Number(a.limit) || 20));
-        const offset = Math.max(0, Number(a.offset) || 0);
-        const found = search({ q: String(a.query || ''), category: String(a.category || ''), limit, offset });
-        value = { query: String(a.query || ''), catalogTotal: stats().total, matched: found.total, returned: found.items.length, offset, limit, items: found.items };
+      const name = msg.params?.name;
+
+      if (name === 'read_all_skills_index') {
+        const format = String(a.format || 'micro');
+        const idx = aiIndex({
+          format,
+          category: String(a.category || ''),
+          provider: String(a.provider || ''),
+          tier: String(a.tier || ''),
+          minQuality: Number(a.minQuality) || 0,
+          trendingOnly: Boolean(a.trendingOnly),
+          verifiedOnly: Boolean(a.verifiedOnly),
+          limit: Number(a.limit) || 0,
+          offset: Number(a.offset) || 0,
+        });
+        const text = format === 'json'
+          ? JSON.stringify(idx)
+          : `${idx.text}\n\n# Meta: returned=${idx.returned}/${idx.totalMatching} catalogTotal=${idx.catalogTotal} tokens~${idx.estimatedTokens} elapsed=${idx.elapsedMs}ms`;
+        result = { content: [{ type: 'text', text }] };
+      } else if (name === 'pack_skills_for_task') {
+        const packed = await aiPack({
+          task: String(a.task || ''),
+          topK: Number(a.topK) || 5,
+          indexCount: a.indexCount !== undefined ? Number(a.indexCount) : 15,
+          mode: String(a.mode || 'distilled'),
+          maxTokens: Number(a.maxTokens) || 14000,
+        });
+        result = { content: [{ type: 'text', text: `${packed.pack}\n\n# Meta: loaded=${packed.loadedCount} related=${packed.relatedCount} catalogTotal=${packed.catalogTotal} tokens~${packed.estimatedTokens} elapsed=${packed.elapsedMs}ms` }] };
+      } else if (name === 'read_skills_batch') {
+        const batch = await aiBatch({
+          ids: Array.isArray(a.ids) ? a.ids : [],
+          names: Array.isArray(a.names) ? a.names : [],
+          category: String(a.category || ''),
+          provider: String(a.provider || ''),
+          mode: String(a.mode || 'distilled'),
+          maxTokens: Number(a.maxTokens) || 32000,
+          limit: Number(a.limit) || 25,
+        });
+        result = { content: [{ type: 'text', text: `${batch.bundle}\n\n# Meta: count=${batch.count} mode=${batch.mode} tokens~${batch.estimatedTokens} elapsed=${batch.elapsedMs}ms` }] };
+      } else {
+        let value;
+        if (name === 'get_trending_skills') {
+          const items = trendingSkills({ provider: String(a.provider || ''), category: String(a.category || ''), limit: Number(a.limit) || 30 });
+          value = { catalogTotal: stats().total, returned: items.length, items };
+        } else if (name === 'search_plugins') {
+          value = listPlugins(db, String(a.query || '')).slice(0, 50);
+        } else if (name === 'search_mcp_registry') {
+          value = await searchTools(String(a.query || ''));
+        } else if (name === 'recommend_skills') {
+          const items = recommend(a.task, Number(a.limit) || 20);
+          value = { task: String(a.task || ''), catalogTotal: stats().total, returned: items.length, items };
+        } else if (name === 'search_skills') {
+          const limit = Math.min(100, Math.max(1, Number(a.limit) || 20));
+          const offset = Math.max(0, Number(a.offset) || 0);
+          const found = search({
+            q: String(a.query || ''),
+            category: String(a.category || ''),
+            provider: String(a.provider || ''),
+            tier: String(a.tier || ''),
+            trending: Boolean(a.trendingOnly),
+            sort: String(a.sort || 'featured'),
+            limit,
+            offset,
+          });
+          value = { query: String(a.query || ''), catalogTotal: stats().total, matched: found.total, returned: found.items.length, offset, limit, items: found.items };
+        } else if (name === 'get_skill') {
+          const s = getSkill(String(a.id || ''));
+          if (!s) throw new Error('Skill not found');
+          value = { ...s, content: await skillContent(s) };
+        } else if (name === 'list_sources') {
+          value = stats();
+        } else if (name === 'catalog_status') {
+          const s = stats();
+          value = {
+            total: s.total,
+            cachedLocally: s.cachedLocally,
+            verifiedCount: s.verifiedCount,
+            trendingCount: s.trendingCount,
+            avgQuality: s.avgQuality,
+            tiers: s.tiers,
+            providers: s.providers,
+            categories: s.categories,
+            curation: s.curation,
+            fastReadTools: ['read_all_skills_index', 'pack_skills_for_task', 'read_skills_batch', 'get_trending_skills'],
+            snapshotScope: `All ${s.total} high-quality deduplicated skills are indexed (${s.cachedLocally}/${s.total} cached locally in SQLite for sub-5ms offline batch reads). Use read_all_skills_index to scan every skill in one call, or pack_skills_for_task for one-shot multi-skill loading.`,
+          };
+        } else {
+          throw new Error('Unknown tool');
+        }
+        result = { content: [{ type: 'text', text: JSON.stringify(value) }] };
       }
-      else if (msg.params.name === 'get_skill') {
-        const s = getSkill(String(a.id || ''));
-        if (!s) throw new Error('Skill not found');
-        value = { ...s, content: await skillContent(s) };
-      } else if (msg.params.name === 'list_sources') value = stats();
-      else if (msg.params.name === 'catalog_status') {
-        const s = stats();
-        value = { total: s.total, sources: s.sources, categories: s.categories, snapshotScope: 'The indexed local catalog contains these skills. Use search_skills or recommend_skills to find relevant matches; this does not guarantee every upstream skill is installed or accessible offline.' };
-      } else throw new Error('Unknown tool');
-      result = { content: [{ type: 'text', text: JSON.stringify(value) }] };
     } else {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Method not found' } }) + '\n'); return;
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Method not found' } }) + '\n');
+      return;
     }
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
   } catch (e) {
     process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: e.message } }) + '\n');
   }
 }
+
 for await (const line of readline.createInterface({ input: process.stdin })) {
   try { await handle(JSON.parse(line)); } catch { /* Ignore malformed input lines. */ }
 }

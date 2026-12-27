@@ -1,7 +1,7 @@
 {
   "name": "deepskills",
-  "version": "1.0.0",
-  "description": "Local AI agent skill catalog and discovery workspace",
+  "version": "2.0.0",
+  "description": "High-quality local AI agent skill catalog with fast all-at-once AI reading",
   "private": true,
   "scripts": {
     "dev": "concurrently -k \"node server/app.mjs\" \"vite --host 127.0.0.1\"",
@@ -9,8 +9,10 @@
     "start": "node server/app.mjs",
     "sync": "node server/sync.mjs",
     "cli": "node server/cli.mjs",
+    "catalog:curate": "node scripts/curate-catalog.mjs",
     "catalog:crawl": "node scripts/import-skills-sh.mjs",
     "catalog:discover": "node scripts/discover-sources.mjs",
+    "catalog:seed": "node scripts/export-seed.mjs",
     "mcp": "node server/mcp.mjs",
     "plugin:package": "node scripts/package-plugin.mjs",
     "test": "node --test test/*.test.mjs"

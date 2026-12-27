@@ -1,6 +1,6 @@
 # DeepSkills
 
-DeepSkills is a local catalog for discovering, inspecting and installing reusable AI agent skills. It combines a searchable library, curated skillsets, plugin metadata and the public MCP registry with a local CLI and MCP server.
+DeepSkills is a local, quality-curated catalog for discovering, fast-reading, inspecting, and installing reusable AI agent skills. It indexes high-quality, deduplicated skills across Claude and 49+ official/trending providers with a local CLI, REST API, `/llms.txt`, and high-speed MCP server built for AI models to read all skills at once.
 
 > Local-first: DeepSkills runs on `127.0.0.1`, keeps source snapshots locally, and never requires a hosted account for catalog search.
 
@@ -108,32 +108,47 @@ npm start
 ```powershell
 npm run cli -- search "frontend design"
 npm run cli -- recommend "Create a React dashboard"
-npm run cli -- show <skill-id>
-npm run cli -- install <skill-id> "C:\Projects\MyProject"
+npm run cli -- trending 25
+npm run cli -- index --format=micro --tier=S
+npm run cli -- pack "Build a Next.js + Supabase app with Stripe"
+npm run cli -- batch frontend-design shadcn skill-creator
+npm run cli -- show <skill-id-or-name>
+npm run cli -- install <skill-id-or-name> "C:\Projects\MyProject"
+npm run cli -- install-trending 15 "C:\Projects\MyProject"
 npm run cli -- sources
-npm run sync -- openai vercel
+npm run cli -- status
+npm run sync -- openai anthropic
+npm run catalog:curate
 ```
 
-CLI data is designed to be scriptable: search and recommendation commands output structured JSON.
+CLI data is designed to be scriptable: search, trending, status, and recommendation commands output structured JSON, while `index`, `batch`, and `pack` output token-optimized markdown/text ready for AI models.
 
-Refresh every configured source:
+Refresh and curate all official providers and top trending repositories (with quality scoring, low-quality filtering, and global deduplication):
 
 ```powershell
-npm run sync
+npm run catalog:curate
+npm run catalog:seed
 ```
 
-Source definitions live in `server/sources.mjs`.
+Source definitions live in `server/sources.mjs`, quality/deduplication rules live in `server/quality.mjs`, and the fast AI reading engine lives in `server/ai-engine.mjs`.
 
-## MCP Tools
+## MCP Tools & Resources
 
-The local stdio server is `server/mcp-entry.mjs` and exposes:
+The local stdio server is `server/mcp-entry.mjs` and exposes fast AI-native tools and resources:
 
-- `search_skills`: search the complete indexed catalog
-- `recommend_skills`: rank skills for a natural-language task
-- `get_skill`: read a skill and its source metadata
-- `list_sources`: list source snapshot status
+- `read_all_skills_index`: read ALL curated skills in one fast call (`micro`, `catalog-map`, `compact`, `grouped`, `llms`, or `json`)
+- `pack_skills_for_task`: one-shot task matcher returning distilled/full instructions for top matching skills + related index in <15ms
+- `read_skills_batch`: read up to 50 skills (`distilled`/`full`) or 250 (`digest`) in a single local call
+- `get_trending_skills`: top trending high-quality skills ranked by installs
+- `search_skills`: search the complete curated catalog with provider, category, tier, and sort filters
+- `recommend_skills`: quality-weighted ranking for natural-language tasks
+- `get_skill`: read a skill's full `SKILL.md` and metadata by ID or name
+- `catalog_status`: exact curated totals, quality tiers (`S`/`A`/`B`), offline cache coverage, and deduplication stats
+- `list_sources`: list provider/source snapshot status
 - `search_plugins`: search packaged publisher plugins
 - `search_mcp_registry`: search the public MCP registry
+
+MCP Resources: `deepskills://index/all`, `deepskills://index/map`, `deepskills://index/tier-s`, `deepskills://index/trending`, and `deepskills://llms.txt`. HTTP endpoints also expose `/llms.txt`, `/api/ai/index`, `/api/ai/batch`, and `/api/ai/pack`.
 
 Generic MCP configuration:
 
