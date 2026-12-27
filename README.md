@@ -68,7 +68,7 @@ Use `-Preview` to see planned changes without writing files.
 & 'I:\DeepSkills\scripts\Connect-DeepSkills.ps1' -Preview
 ```
 
-The script detects supported installed apps and existing configuration files. It adds a `deepskills` MCP entry for Claude Desktop, Claude Code, Codex, Cursor, VS Code, VS Code Insiders, Gemini CLI, Cline, Windsurf and OpenCode where detected. Existing entries are left intact. Existing DeepSkills entries are skipped. Changed files receive timestamped backups. Unreadable configurations are skipped. Restart affected apps after connecting.
+The script detects supported installed apps and existing configuration files. It adds a `deepskills` MCP entry for Claude Desktop, Claude Code, Codex, Cursor, VS Code, VS Code Insiders, Gemini CLI, Cline, Windsurf and OpenCode where detected. Use `-All` to process every supported host, or `-Client 'VS Code','Codex'` to limit setup to named clients. Existing entries are left intact. Existing DeepSkills entries are skipped. Changed files receive timestamped backups. Unreadable configurations are skipped. Restart affected apps after connecting.
 
 Detection covers standard Windows locations and CLI commands. Custom profiles, WSL environments, and other clients may require manual setup. ChatGPT web and other hosted services require a separately hosted connector and the service's own setup flow.
 

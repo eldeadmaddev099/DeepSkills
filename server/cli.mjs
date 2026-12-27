@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import fs from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { search, recommend, getSkill, skillContent, installSkill, stats, syncSource } from './catalog.mjs';
 import { sources } from './sources.mjs';
 const [command = 'help', ...args] = process.argv.slice(2);
@@ -24,6 +26,16 @@ try {
       for (const source of selected) console.log(source.id, await syncSource(source), 'skills');
       break;
     }
-    default: console.log('DeepSkills\n  search <query>\n  recommend <task>\n  show <id>\n  install <id> [workspace]\n  sources\n  sync [source-id ...]');
+      default: {
+        try { console.log((await fs.readFile(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'banner.txt'), 'utf8')).trimEnd()); } catch {}
+        console.log('\n  DeepSkills CLI');
+        console.log('  search <query>         Search the skill library');
+        console.log('  recommend <task>       Rank skills for a task');
+        console.log('  show <id>             Print skill instructions');
+        console.log('  install <id> [path]    Install a skill');
+        console.log('  sources               List configured sources');
+        console.log('  sync [source-id ...]   Refresh skill sources');
+        break;
+      }
   }
 } catch (e) { console.error(e.message); process.exitCode = 1; }

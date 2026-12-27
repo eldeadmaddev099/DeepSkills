@@ -1,6 +1,13 @@
 [CmdletBinding()]
-param([switch]$Preview)
+param(
+    [switch]$Preview,
+    [switch]$All,
+    [string[]]$Client
+)
 $ErrorActionPreference = 'Stop'
+
+Write-Host ''
+
 if ($env:OS -ne 'Windows_NT') { throw 'This setup command targets Windows.' }
 $node = Get-Command node -ErrorAction Stop
 $version = & $node.Source -p "process.versions.node.split('.').map(Number).slice(0,2).join('.')"
@@ -49,5 +56,7 @@ foreach ($appName in $names) {
 $script = Join-Path $PSScriptRoot 'connect-hosts.mjs'
 $arguments = @($script, ('--detected=' + (($detected | Sort-Object) -join ',')))
 if ($Preview) { $arguments += '--preview' }
+if ($All) { $arguments += '--all' }
+if ($Client.Count -gt 0) { $arguments += ('--hosts=' + ($Client -join ',')) }
 & $node.Source @arguments
 exit $LASTEXITCODE

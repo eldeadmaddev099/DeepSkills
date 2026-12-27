@@ -252,12 +252,17 @@ function App() {
       <div className="dialog-head"><h2>{modal === 'install' ? 'Install skill' : modal === 'sources' ? 'Catalog sources' : modal === 'connect' ? 'Connect AI agents' : 'About DeepSkills'}</h2><button className="icon-button" onClick={() => setModal('')}><X size={18}/></button></div>
       {modal === 'install' ? <><p>Install <b>{detail?.name}</b> into the workspace’s <code>.agents/skills</code> directory.</p><div className="path-box">{stats?.workspace}</div><p>Existing skills with the same name will be preserved.</p><div className="dialog-actions"><button onClick={() => setModal('')}>Cancel</button><button className="primary" onClick={install}><Download size={15}/> Install skill</button></div></>
       : modal === 'sources' ? <><p>Refresh a source to download its latest snapshot and rebuild its index.</p><div className="source-manager">{stats?.sources.map(s => <div key={s.id}><i style={{background:s.color}}/><span><b>{s.label}</b><small>{s.error || (s.synced ? 'Synced ' + new Date(s.synced).toLocaleDateString() : 'Not synced')}</small></span><button disabled={stats.syncing.includes(s.id)} onClick={() => sync(s.id)}><RefreshCw size={14}/>{stats.syncing.includes(s.id) ? 'Syncing' : 'Sync'}</button></div>)}</div></>
-      : modal === 'connect' ? <><p>Run this command in PowerShell to connect DeepSkills to detected supported apps.</p>
-        <div className="path-box">{stats?.setupCommand || 'Run scripts/Connect-DeepSkills.ps1 from the DeepSkills folder.'}</div>
+      : modal === 'connect' ? <>
+        <div className="setup-banner"><div className="setup-banner-icon"><Cable size={20}/></div><div><span>UNIVERSAL MCP SETUP</span><h3>Connect DeepSkills once</h3><p>Use one command across detected AI applications.</p></div></div>
+        <div className="setup-step"><span>01</span><div><b>Open PowerShell</b><small>Run inside this workspace.</small></div></div>
+        <div className="path-box setup-command">{stats?.setupCommand || 'Run scripts/Connect-DeepSkills.ps1 from the DeepSkills folder.'}</div>
         <div className="dialog-actions"><button className="primary" onClick={async () => { try { await navigator.clipboard.writeText(stats.setupCommand); notify('Command copied'); } catch { notify('Select and copy the command manually'); } }}><Copy size={15}/> Copy command</button></div>
-        <p>Existing connections are retained. Existing DeepSkills entries are skipped and changed files are backed up. Restart the affected apps afterward.</p>
-        <p>Supported local clients include Claude Desktop, Claude Code, Codex, Cursor, VS Code, Gemini CLI, Cline, Windsurf and OpenCode. Web services need their own connector setup.</p>
-      </> : <><Mark/><p>DeepSkills is a local catalog for discovering and installing reusable AI agent skills. Search indexed sources, inspect their instructions, and install selected skills into your workspace.</p><p>Use Ctrl+K to search. Manage source snapshots from the sidebar.</p></>}
+        <div className="setup-step"><span>02</span><div><b>Restart connected apps</b><small>Existing entries stay intact; changed files receive backups.</small></div></div>
+        <div className="host-grid" aria-label="Supported AI applications">
+          {['Claude Desktop','Claude Code','Codex','Cursor','VS Code','VS Code Insiders','Gemini CLI','Cline','Windsurf','OpenCode'].map(name => <span key={name}><Check size={12}/>{name}</span>)}
+        </div>
+        <p className="setup-note">Add <code>-Preview</code> to inspect changes first. Web-only services require their own hosted connector setup.</p>
+      </> : <><Mark/><p>DeepSkills is a local catalog for discovering and installing reusable AI agent skills. Search indexed sources, inspect their instructions, and install selected skills into your workspace.</p><p>Use Ctrl+K to search. Manage source snapshots from the sidebar.</p></>} 
     </div></div>}
   </div>;
 }
