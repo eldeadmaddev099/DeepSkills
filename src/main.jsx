@@ -360,11 +360,6 @@ function App() {
           <ChevronDown size={13} className={showAllProviders ? 'rot' : ''}/><span>{showAllProviders ? 'Show fewer' : `All ${providers.length} providers`}</span>
         </button>}
       </div>
-      <div className="side-bottom">
-        <div className="local-dot"/>
-        <div><strong>Local AI Cache</strong><span>{stats ? `${num(stats.cachedLocally)} cached · Q:${stats.avgQuality}` : 'Connecting…'}</span></div>
-        <button title="Manage sources" onClick={() => setModal('sources')}><SlidersHorizontal size={17}/></button>
-      </div>
     </aside>
 
     <div className="shell">
