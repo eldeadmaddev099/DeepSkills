@@ -477,6 +477,28 @@ export function getCurationMeta() {
   return out;
 }
 
+const PUBLIC_CURATION_KEYS = [
+  'lastCurated',
+  'reposQueried',
+  'reposIndexed',
+  'totalScanned',
+  'keptCount',
+  'lowQualityRemoved',
+  'duplicatesRemoved',
+  'duplicateBreakdown',
+  'providersCovered',
+  'elapsedSeconds',
+];
+
+export function publicCurationMeta() {
+  const raw = getCurationMeta();
+  const out = {};
+  for (const key of PUBLIC_CURATION_KEYS) {
+    if (raw[key] !== undefined) out[key] = raw[key];
+  }
+  return out;
+}
+
 export function setCurationMeta(obj) {
   const stmt = db.prepare('INSERT OR REPLACE INTO curation_meta VALUES (?,?)');
   for (const [k, v] of Object.entries(obj)) stmt.run(k, JSON.stringify(v));
@@ -523,7 +545,7 @@ export function stats() {
       return { ...s, ...st, count: sourceCounts.get(s.id) ?? st.count ?? 0 };
     }),
     favorites: db.prepare('SELECT count(*) AS n FROM favorites').get().n,
-    curation: getCurationMeta(),
+    curation: publicCurationMeta(),
   };
 }
 

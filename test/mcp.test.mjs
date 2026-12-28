@@ -140,11 +140,17 @@ test('All 6 MCP resources return valid content', async () => {
 });
 
 test('All catalog & AI fast-read MCP tools pass and contain zero China/Chinese results', async () => {
-  const status = JSON.parse(await callTool('catalog_status'));
+  const statusRaw = await callTool('catalog_status');
+  assert.ok(!/china|chinese/i.test(statusRaw), 'catalog_status must not expose internal regional filtering labels');
+  const status = JSON.parse(statusRaw);
   assert.ok(status.total > 5000, 'expected large curated catalog');
   assert.ok(status.providers.length >= 40, 'expected 40+ providers');
+  assert.equal(status.curation?.chinaRemoved, undefined);
+  assert.equal(status.curation?.rejectionReasons, undefined);
 
-  const sources = JSON.parse(await callTool('list_sources'));
+  const sourcesRaw = await callTool('list_sources');
+  assert.ok(!/china|chinese/i.test(sourcesRaw), 'list_sources must not expose internal regional filtering labels');
+  const sources = JSON.parse(sourcesRaw);
   assert.equal(sources.total, status.total);
 
   const mapText = await callTool('read_all_skills_index', { format: 'catalog-map' });

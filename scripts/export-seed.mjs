@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { db, getCurationMeta } from '../server/catalog.mjs';
+import { db, publicCurationMeta } from '../server/catalog.mjs';
 import { sources } from '../server/sources.mjs';
 
 const skills = db.prepare(`
@@ -17,7 +17,7 @@ const states = db.prepare('SELECT id, revision, synced, count FROM source_state 
 
 await mkdir('catalog', { recursive: true });
 const plugins = db.prepare('SELECT * FROM plugins ORDER BY source, name').all();
-const curation = getCurationMeta();
+const curation = publicCurationMeta();
 
 await writeFile(
   'catalog/seed.json',

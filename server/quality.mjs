@@ -267,7 +267,7 @@ export function evaluateSkill({ name, description, repo = '', file = '', install
   const renowned = isRenownedRepo(repo);
 
   if (repo && isBlockedRepo(repo)) return { accepted: false, reason: 'blocked-repo', score: 0 };
-  if (isChinaRelated({ name, description: desc, repo, file }, raw)) return { accepted: false, reason: 'china-excluded', score: 0 };
+  if (isChinaRelated({ name, description: desc, repo, file }, raw)) return { accepted: false, reason: 'policy-filtered', score: 0 };
   if (slug.length < 2 || slug.length > 90) return { accepted: false, reason: 'invalid-slug', score: 0 };
   if (JUNK_SLUG_RE.test(slug)) return { accepted: false, reason: 'placeholder-slug', score: 0 };
   if (file && LOCALIZED_PATH_RE.test(file)) return { accepted: false, reason: 'localized-duplicate', score: 0 };

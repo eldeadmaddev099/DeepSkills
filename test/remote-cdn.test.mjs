@@ -51,9 +51,13 @@ test('Remote Streamable HTTP MCP (/api/mcp) handles handshake, tools, resources,
   assert.match(mapCall.result.content[0].text, /DeepSkills Catalog Map/);
 
   const statusCall = await rpc('tools/call', { name: 'catalog_status', arguments: {} });
-  const statusData = JSON.parse(statusCall.result.content[0].text);
+  const statusText = statusCall.result.content[0].text;
+  assert.ok(!/china|chinese/i.test(statusText), 'catalog_status must not expose internal regional filtering labels');
+  const statusData = JSON.parse(statusText);
   assert.equal(statusData.transport, 'cloud-http');
   assert.equal(statusData.exposedTools.length, 12);
+  assert.equal(statusData.curation?.chinaRemoved, undefined);
+  assert.equal(statusData.curation?.rejectionReasons, undefined);
   assert.ok(statusData.cdn.llmsTxt.endsWith('/llms.txt'));
   assert.ok(statusData.mcpEndpoint.endsWith('/api/mcp'));
 
@@ -88,8 +92,12 @@ test('Global Skill CDN endpoints return cached text/markdown/json with CORS', as
   }
 
   const statsRes = await fetch(`${base}/api/stats`);
-  const st = await statsRes.json();
+  const statsRaw = await statsRes.text();
+  assert.ok(!/china|chinese/i.test(statsRaw), '/api/stats must not expose internal regional filtering labels');
+  const st = JSON.parse(statsRaw);
   assert.equal(st.hosted, true);
+  assert.equal(st.curation?.chinaRemoved, undefined);
+  assert.equal(st.curation?.rejectionReasons, undefined);
   assert.match(st.setupCommand, /install\.ps1/);
   assert.match(st.setupCommandUnix, /install\.sh/);
 });

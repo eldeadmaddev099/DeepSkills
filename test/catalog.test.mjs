@@ -93,7 +93,7 @@ test('quality evaluator rejects low-quality stubs, translations, and spam repos 
 
   const chinaSkill = quality.evaluateSkill({ name: 'xiaohongshu-search', description: 'Search Xiaohongshu RedNote posts and notes.', repo: 'browser-act/skills', file: 'skills/xiaohongshu-search/SKILL.md' }, richBody);
   assert.equal(chinaSkill.accepted, false);
-  assert.equal(chinaSkill.reason, 'china-excluded');
+  assert.equal(chinaSkill.reason, 'policy-filtered');
 });
 
 test('deduplicator removes exact duplicates, slug duplicates, and near-clones keeping highest authority winner', () => {
