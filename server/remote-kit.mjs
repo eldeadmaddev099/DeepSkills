@@ -145,8 +145,21 @@ const REMOTE_MCP_TOOLS = [
   },
   {
     name: 'search_mcp_registry',
-    description: 'Search the public MCP server registry (registry.modelcontextprotocol.io).',
+    description: 'DeepSkills: Search the public MCP server registry (registry.modelcontextprotocol.io).',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+  },
+  {
+    name: 'hub_route_task',
+    description: 'DeepSkills Cloud Router: given a natural-language task, returns matching DeepSkills skills plus public MCP registry suggestions. For local stdio MCP federation (hub_call_tool), connect the local DeepSkills stdio server.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string' },
+        includeRegistry: { type: 'boolean' },
+        topSkills: { type: 'number', minimum: 1, maximum: 10 },
+      },
+      required: ['task'],
+    },
   },
 ];
 
@@ -178,7 +191,7 @@ async function dispatchMcpRpc(msg, baseUrl) {
           ? msg.params.protocolVersion
           : '2025-06-18',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'deepskills-cloud', version: '2.2.0' },
+        serverInfo: { name: 'deepskills-cloud', version: '2.3.0' },
       };
     } else if (msg.method === 'ping') {
       result = {};
@@ -273,7 +286,12 @@ async function dispatchMcpRpc(msg, baseUrl) {
         } else if (name === 'catalog_status') {
           const s = stats();
           value = {
+            serverName: 'deepskills-cloud',
+            serverVersion: '2.3.0',
+            transport: 'cloud-http',
+            exposedTools: REMOTE_MCP_TOOLS.map(t => t.name),
             total: s.total,
+            cachedLocally: s.cachedLocally,
             verifiedCount: s.verifiedCount,
             trendingCount: s.trendingCount,
             avgQuality: s.avgQuality,
@@ -290,6 +308,28 @@ async function dispatchMcpRpc(msg, baseUrl) {
               trending: `${baseUrl}/cdn/trending.txt`,
               skillTemplate: `${baseUrl}/cdn/skills/{name}/SKILL.md`,
             },
+            note: 'Connected via cloud-http v2.3.0. Local stdio MCP Hub tools (hub_list_servers, hub_call_tool) require local stdio mode via Connect-DeepSkills.ps1.',
+          };
+        } else if (name === 'hub_route_task') {
+          const task = String(a.task || '');
+          const skills = recommend(task, Number(a.topSkills) || 5).map(s => ({
+            id: s.id, name: s.name, provider: s.provider, category: s.category,
+            qualityScore: s.quality_score, qualityTier: s.quality_tier, digest: s.digest,
+          }));
+          let registrySuggestions = [];
+          if (a.includeRegistry !== false) {
+            try {
+              const q = (task.toLowerCase().match(/[a-z0-9]{3,}/g) || []).slice(0, 2).join(' ');
+              if (q) registrySuggestions = ((await searchTools(q)).items || []).slice(0, 5);
+            } catch {}
+          }
+          value = {
+            transport: 'cloud-http',
+            task,
+            skills,
+            hubTools: [],
+            registrySuggestions,
+            nextStep: 'Use pack_skills_for_task for skill instructions. To proxy local stdio MCPs (hub_call_tool), connect the local DeepSkills stdio server via Connect-DeepSkills.ps1.',
           };
         } else {
           throw new Error('Unknown tool');

@@ -19,7 +19,7 @@ import { mcpHub } from './mcp-hub.mjs';
 const tools = [
   {
     name: 'read_all_skills_index',
-    description: 'Read ALL curated high-quality skills in ONE fast call (<5ms). Returns an ultra-compact token-efficient index of the entire deduplicated catalog (or filtered by tier/provider/category/trending) so AI models can scan every available skill at once.',
+    description: 'DeepSkills: Read ALL curated high-quality skills in ONE fast call. Returns an ultra-compact token-efficient index of the entire deduplicated catalog (or filtered by tier/provider/category/trending) so AI models can scan every available skill at once.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -37,7 +37,7 @@ const tools = [
   },
   {
     name: 'pack_skills_for_task',
-    description: 'FASTEST single-call workflow for AI agents: given a natural-language task, finds the top matching high-quality skills and returns their distilled or full instructions plus a compact index of adjacent skills in ONE sub-15ms response.',
+    description: 'DeepSkills: FASTEST single-call multi-topic workflow for AI agents. Given a natural-language task, covers every mentioned technology/framework with its best matching high-quality skills and returns distilled/full instructions plus 15 related index entries.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -85,7 +85,7 @@ const tools = [
   },
   {
     name: 'search_skills',
-    description: 'Search the complete local DeepSkills catalog by name, topic, category, provider, or quality tier. Results prioritize high-quality, verified, deduplicated skills.',
+    description: 'DeepSkills: Search the complete local DeepSkills catalog by name, topic, category, provider, or quality tier. Results prioritize high-quality, verified, deduplicated skills.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -118,12 +118,12 @@ const tools = [
   },
   {
     name: 'search_plugins',
-    description: 'Search indexed plugin manifests across Claude, Codex, and official providers.',
+    description: 'DeepSkills: Search DeepSkills indexed plugin manifests across Claude, Codex, and official publishers.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
   },
   {
     name: 'search_mcp_registry',
-    description: 'Search the public MCP server registry (registry.modelcontextprotocol.io) to discover external MCP servers you can register into DeepSkills Hub.',
+    description: 'DeepSkills: Search the public MCP server registry (registry.modelcontextprotocol.io) to discover external MCP servers you can register into DeepSkills Hub.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
   },
   // Unified MCP Hub Gateway Tools — Use ALL MCP servers through ONE DeepSkills MCP
@@ -222,7 +222,7 @@ async function handle(msg) {
           ? msg.params.protocolVersion
           : '2025-06-18',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'deepskills', version: '2.1.0' },
+        serverInfo: { name: 'deepskills', version: '2.3.0' },
       };
     } else if (msg.method === 'ping') {
       result = {};
@@ -319,6 +319,10 @@ async function handle(msg) {
           const s = stats();
           const hub = await mcpHub.listServers();
           value = {
+            serverName: 'deepskills',
+            serverVersion: '2.3.0',
+            transport: 'local-stdio',
+            exposedTools: tools.map(t => t.name),
             total: s.total,
             cachedLocally: s.cachedLocally,
             verifiedCount: s.verifiedCount,
@@ -331,7 +335,7 @@ async function handle(msg) {
             mcpHubServers: hub.registeredCount,
             fastReadTools: ['read_all_skills_index', 'pack_skills_for_task', 'read_skills_batch', 'get_trending_skills'],
             mcpHubTools: ['hub_list_servers', 'hub_register_server', 'hub_remove_server', 'hub_list_tools', 'hub_call_tool', 'hub_route_task'],
-            snapshotScope: `All ${s.total} curated high-quality skills are indexed (${s.cachedLocally}/${s.total} cached offline) and ${hub.registeredCount} upstream MCP server(s) are federated via DeepSkills Unified MCP Hub.`,
+            snapshotScope: `Connected via local-stdio v2.3.0. All ${s.total} curated high-quality skills are indexed (${s.cachedLocally}/${s.total} cached offline) and ${hub.registeredCount} upstream MCP server(s) are federated via DeepSkills Unified MCP Hub.`,
           };
         } else if (name === 'hub_list_servers') {
           value = await mcpHub.listServers({ scanHostConfigs: Boolean(a.scanHostConfigs) });

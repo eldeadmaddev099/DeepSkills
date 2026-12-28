@@ -25,6 +25,7 @@ import {
   packSkillsForTask,
   getTrendingSkills,
   lookupSkillFast,
+  recommendFast,
 } from './ai-engine.mjs';
 
 export const dataDir = path.resolve(process.env.DEEPSKILLS_DATA || (process.env.VERCEL ? path.join(os.tmpdir(), 'deepskills') : '.deepskills'));
@@ -464,24 +465,7 @@ export function search({
 }
 
 export function recommend(task, limit = 8) {
-  const stop = new Set([
-    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'create', 'make', 'help',
-    'build', 'using', 'have', 'want', 'skill', 'skills', 'task', 'a', 'an', 'to', 'of', 'in', 'my', 'i', 'need', 'how', 'can', 'best',
-  ]);
-  const words = [...new Set(String(task).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [])]
-    .filter(w => w.length > 1 && !stop.has(w))
-    .slice(0, 12);
-  if (!words.length) return [];
-  const match = words.map(w => '"' + w + '"*').join(' OR ');
-  return db.prepare(`
-    SELECT ${SKILL_LIST_COLS},
-      (bm25(skill_search, 0, 12, 3, 4, 2) - (s.quality_score * 0.05) - (CASE WHEN s.verified=1 THEN 0.6 ELSE 0 END) - (CASE WHEN s.installs >= 50000 THEN 0.5 ELSE 0 END)) AS score
-    FROM skill_search
-    JOIN skills s ON s.id=skill_search.id
-    WHERE skill_search MATCH ?
-    ORDER BY score ASC, s.quality_score DESC, s.installs DESC
-    LIMIT ?
-  `).all(match, Math.max(1, Math.min(40, limit)));
+  return recommendFast(db, task, limit);
 }
 
 export function getCurationMeta() {
