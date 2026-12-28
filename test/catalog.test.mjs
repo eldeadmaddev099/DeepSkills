@@ -87,6 +87,13 @@ test('quality evaluator rejects low-quality stubs, translations, and spam repos 
   const spam = quality.evaluateSkill({ name: 'ai-video', description: 'Generate AI videos with full workflows and steps.', repo: 'bankai-skills/superpowers', file: 'skills/ai-video/SKILL.md' }, richBody);
   assert.equal(spam.accepted, false);
   assert.equal(spam.reason, 'blocked-repo');
+
+  const chinaRepo = quality.evaluateSkill({ name: 'lark-event', description: 'Lark/Feishu real-time event listening workflow.', repo: 'larksuite/cli', file: 'skills/lark-event/SKILL.md' }, richBody);
+  assert.equal(chinaRepo.accepted, false);
+
+  const chinaSkill = quality.evaluateSkill({ name: 'xiaohongshu-search', description: 'Search Xiaohongshu RedNote posts and notes.', repo: 'browser-act/skills', file: 'skills/xiaohongshu-search/SKILL.md' }, richBody);
+  assert.equal(chinaSkill.accepted, false);
+  assert.equal(chinaSkill.reason, 'china-excluded');
 });
 
 test('deduplicator removes exact duplicates, slug duplicates, and near-clones keeping highest authority winner', () => {

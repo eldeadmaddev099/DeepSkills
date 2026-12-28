@@ -147,8 +147,23 @@ The local stdio server is `server/mcp-entry.mjs` and exposes fast AI-native tool
 - `list_sources`: list provider/source snapshot status
 - `search_plugins`: search packaged publisher plugins
 - `search_mcp_registry`: search the public MCP registry
+- `hub_list_servers` / `hub_register_server` / `hub_remove_server`: manage upstream stdio & HTTP MCP servers federated behind this single DeepSkills MCP
+- `hub_list_tools`: lazily discover & search tools across all registered upstream MCP servers on demand (zero prompt bloat)
+- `hub_call_tool`: execute any tool on any registered upstream MCP server through DeepSkills
+- `hub_route_task`: one-shot router combining matching DeepSkills skills + live federated Hub MCP tools
 
-MCP Resources: `deepskills://index/all`, `deepskills://index/map`, `deepskills://index/tier-s`, `deepskills://index/trending`, and `deepskills://llms.txt`. HTTP endpoints also expose `/llms.txt`, `/api/ai/index`, `/api/ai/batch`, and `/api/ai/pack`.
+MCP Resources: `deepskills://index/all`, `deepskills://index/map`, `deepskills://index/tier-s`, `deepskills://index/trending`, `deepskills://llms.txt`, and `deepskills://hub/servers`. HTTP endpoints also expose `/llms.txt`, `/api/ai/index`, `/api/ai/batch`, `/api/ai/pack`, and `/api/hub/*`.
+
+### Use All MCPs Through One MCP (Unified Hub)
+
+Instead of registering dozens of MCP servers in every AI app, import or add your upstream MCP servers into DeepSkills Hub once and keep only `deepskills` connected to Claude, Cursor, Codex, VS Code, or Gemini CLI:
+
+```powershell
+npm run cli -- hub import-hosts
+npm run cli -- hub add context7 https://mcp.context7.com/mcp
+npm run cli -- hub list
+npm run cli -- hub tools
+```
 
 Generic MCP configuration:
 

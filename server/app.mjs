@@ -20,6 +20,7 @@ import { sources } from './sources.mjs';
 import { getCollections } from './collections.mjs';
 import { listPlugins } from './plugins.mjs';
 import { searchTools } from './registry.mjs';
+import { mcpHub } from './mcp-hub.mjs';
 
 const app = express();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -190,6 +191,37 @@ app.post('/api/sources/:id/sync', (req, res) => {
     jobs.set(source.id, job);
   }
   res.status(202).json({ syncing: source.id });
+});
+
+// Unified MCP Hub Gateway REST endpoints
+app.get('/api/hub/servers', async (req, res) => {
+  try { res.json(await mcpHub.listServers({ scanHostConfigs: req.query.scan === '1' })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/hub/servers', async (req, res) => {
+  try { res.json(await mcpHub.registerServer(req.body || {})); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.delete('/api/hub/servers/:name', async (req, res) => {
+  try { res.json(await mcpHub.removeServer(req.params.name)); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/hub/import-hosts', async (_req, res) => {
+  try { res.json(await mcpHub.importFromHosts()); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/api/hub/tools', async (req, res) => {
+  try {
+    res.json(await mcpHub.listTools({
+      server: String(req.query.server || ''),
+      query: String(req.query.q || ''),
+      refresh: req.query.refresh === '1',
+    }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.post('/api/hub/call', async (req, res) => {
+  try { res.json(await mcpHub.callTool(req.body || {})); }
+  catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 app.use(express.static(path.join(root, 'dist')));

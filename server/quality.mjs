@@ -12,7 +12,7 @@ export const OFFICIAL_ORGS = new Set([
   'vuejs-ai', 'trailofbits', 'slackapi', 'wordpress', 'apify', 'browser-use',
   'modelcontextprotocol', 'solana-foundation', 'solana-mobile', 'mastra-ai',
   'genkit-ai', 'amplitude', 'pixijs', 'assistant-ui', 'mcp-use', 'warpdotdev',
-  'forcedotcom', 'larksuite', 'software-mansion', 'callstack', 'callstackincubator',
+  'forcedotcom', 'software-mansion', 'callstack', 'callstackincubator',
   'momentic-ai', 'humanlayer', 'heygen-com', 'higgsfield-ai', 'celigo',
   'datadog', 'posthog', 'dbt-labs', 'duckdb', 'temporalio', 'inngest', 'triggerdotdev',
   'livekit', 'replicate', 'fal-ai', 'exa-labs', 'browserbase', 'n8n-io', 'payloadcms',
@@ -44,7 +44,6 @@ export const RENOWNED_REPOS = new Set([
   'nextlevelbuilder/ui-ux-pro-max-skill',
   'leonxlnx/taste-skill',
   'gamedev-skills/awesome-gamedev-agent-skills',
-  'actionbook/rust-skills',
   'dpearson2699/swift-ios-skills',
   'margelo/react-native-skills',
   'jeffallan/claude-skills',
@@ -76,8 +75,13 @@ export const RENOWNED_REPOS = new Set([
 
 const BLOCKED_REPO_PATTERNS = [
   /^(bankai-skills|101-skills|skills-101|beltsh|magentosh|qu-skills|skills-shell|its-a-skill-issue|spirit-sh|doany-ai|gencraft-labs|genmedia-labs|prime-skills|buruviqis88|sickn33|smartworldarafath|forgwe958|cachekernel2)\//i,
+  /^(larksuite|feishu|huaweicloud|huawei|alibaba|aliyun|alibabacloud|tencent|tencentcloud|baidu|bytedance|volcengine|deepseek-ai|qwenlm|zhipuai|moonshotai|minimax-ai|modelscope|actionbook|jimliu|alchaincyf|yuan1z0825|dontbesilent2025|tw93|jackwener|yaklang|nexscope-ai|dify|langgenius|lobehub)\//i,
+  /(?:china|chinese|feishu|larksuite|huaweicloud|alibaba|aliyun|tencent|baidu|bytedance|xiaohongshu|taobao|douyin|wechat|weixin|dingtalk|zhihu|bilibili|weibo|deepseek|qwen|baoyu|huashu)/i,
   /^[^/]+\/\.(dotfiles|claude|config|cursor|codex)$/i,
 ];
+
+const HAN_CHAR_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g;
+const CHINA_META_RE = /\b(china|chinese|prc|beijing|shanghai|shenzhen|guangzhou|hangzhou|hong\s*kong|mandarin|cantonese|pinyin|hanzi|zh[-_]?cn|zh[-_]?hans|zh[-_]?hant|feishu|lark(?:suite|[-_](?:sheets|drive|base|wiki|slides|mail|event|skill|workflow|markdown|im|doc|bot|calendar|task|vc|contact|shared))?|dingtalk|dingding|wechat|weixin|wecom|wxwork|douyin|tiktok|xiaohongshu|rednote|xhs|little\s*red\s*book|goofish|xianyu|1688|aliexpress|taobao|tmall|alipay|antgroup|alibaba|aliyun|alicloud|alibabacloud|tencent|qcloud|baidu|huawei|huaweicloud|bytedance|volcengine|volcano\s*engine|doubao|coze|bilibili|weibo|zhihu|pinduoduo|meituan|kuaishou|dianping|ctrip|netease|xiaomi|qwen[0-9a-z-]*|tongyi|deepseek[0-9a-z-]*|dsv3|moonshot|kimi|zhipu|chatglm|glm-?[0-9]|minimax|baichuan|stepfun|sensetime|iflytek|modelscope|gitee|renminbi|cny|rmb|a-share|baoyu|huashu|dify|ragflow|maxkb|fastgpt|lobechat|jlcpcb)\b/i;
 
 const LOCALIZED_PATH_RE = /(?:^|\/)(?:translations?|i18n|l10n|locales?|zh(?:-cn|-tw|-hans|-hant)?|ja|jp|ko|kr|es|fr|de|pt(?:-br)?|ru|vi|th|id|tr|ar|pl|nl|it)\//i;
 const TEST_FIXTURE_PATH_RE = /(?:^|\/)(?:__tests__|fixtures?|mocks?|test-fixtures?|examples?\/hello|templates?\/(?:basic|sample|example|starter))\//i;
@@ -241,6 +245,19 @@ export function qualityTier(score) {
   return 'B';
 }
 
+export function isChinaRelated({ name = '', description = '', repo = '', file = '', triggers = '', digest = '' } = {}, content = '') {
+  if (repo && /(?:larksuite|feishu|huaweicloud|alibaba|aliyun|tencent|baidu|bytedance|deepseek|qwen|zhipu|moonshot|minimax|modelscope|actionbook|baoyu|huashu|china|chinese|open\.feishu)/i.test(repo)) {
+    return true;
+  }
+  const headings = content ? extractHeadings(content, 12).join(' ') : '';
+  const metaText = `${name} ${description} ${file} ${triggers} ${digest} ${headings}`;
+  if (CHINA_META_RE.test(metaText)) return true;
+  if ((metaText.match(HAN_CHAR_RE) || []).length > 0) return true;
+  const body = stripFrontmatter(content);
+  if ((body.match(HAN_CHAR_RE) || []).length >= 10) return true;
+  return false;
+}
+
 export function evaluateSkill({ name, description, repo = '', file = '', installs = 0 }, content) {
   const slug = canonicalSlug(name);
   const desc = String(description || '').replace(/\s+/g, ' ').trim();
@@ -250,6 +267,7 @@ export function evaluateSkill({ name, description, repo = '', file = '', install
   const renowned = isRenownedRepo(repo);
 
   if (repo && isBlockedRepo(repo)) return { accepted: false, reason: 'blocked-repo', score: 0 };
+  if (isChinaRelated({ name, description: desc, repo, file }, raw)) return { accepted: false, reason: 'china-excluded', score: 0 };
   if (slug.length < 2 || slug.length > 90) return { accepted: false, reason: 'invalid-slug', score: 0 };
   if (JUNK_SLUG_RE.test(slug)) return { accepted: false, reason: 'placeholder-slug', score: 0 };
   if (file && LOCALIZED_PATH_RE.test(file)) return { accepted: false, reason: 'localized-duplicate', score: 0 };

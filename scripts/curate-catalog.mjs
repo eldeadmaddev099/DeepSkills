@@ -38,7 +38,6 @@ const MONOREPO_TREE_REPOS = new Set([
   'anthropics/claude-code',
   'microsoft/playwright-cli',
   'googleworkspace/cli',
-  'larksuite/cli',
   'sentry/dev',
 ]);
 

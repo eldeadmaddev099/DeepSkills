@@ -17,6 +17,7 @@ import {
   trendingSkills,
 } from './catalog.mjs';
 import { sources } from './sources.mjs';
+import { mcpHub } from './mcp-hub.mjs';
 import { theme, color, printBanner } from '../scripts/cli-theme.mjs';
 
 const [command = 'help', ...args] = process.argv.slice(2);
@@ -71,6 +72,28 @@ try {
       for (const source of selected) console.log(source.id, await syncSource(source), 'skills');
       break;
     }
+    case 'hub': {
+      const [sub = 'list', ...rest] = args;
+      if (sub === 'list') console.log(JSON.stringify(await mcpHub.listServers({ scanHostConfigs: rest.includes('--scan') }), null, 2));
+      else if (sub === 'import-hosts') console.log(JSON.stringify(await mcpHub.importFromHosts(), null, 2));
+      else if (sub === 'add') {
+        const [name, cmdOrUrl, ...cmdArgs] = rest;
+        if (!name || !cmdOrUrl) throw new Error('Usage: cli hub add <name> <command|https-url> [args...]');
+        const payload = /^https?:\/\//i.test(cmdOrUrl)
+          ? { name, url: cmdOrUrl }
+          : { name, command: cmdOrUrl, args: cmdArgs };
+        console.log(JSON.stringify(await mcpHub.registerServer(payload), null, 2));
+      } else if (sub === 'remove') {
+        console.log(JSON.stringify(await mcpHub.removeServer(rest[0]), null, 2));
+      } else if (sub === 'tools') {
+        console.log(JSON.stringify(await mcpHub.listTools({ server: rest[0] || '', query: rest[1] || '' }), null, 2));
+      } else if (sub === 'call') {
+        const [server, tool, rawArgs = '{}'] = rest;
+        console.log(JSON.stringify(await mcpHub.callTool({ server, tool, arguments: JSON.parse(rawArgs) }), null, 2));
+      } else throw new Error('Unknown hub command (list | import-hosts | add | remove | tools | call)');
+      mcpHub.closeAll();
+      break;
+    }
     default: {
       try {
         const columns = process.stdout.columns || 80;
@@ -89,6 +112,7 @@ try {
       console.log(color('  install-trending [n] [path]', theme.text) + color(' Batch install top trending skills', theme.muted));
       console.log(color('  sources / status', theme.text) + color('            Show providers and quality stats', theme.muted));
       console.log(color('  sync [source-id ...]', theme.text) + color('        Refresh official skill sources', theme.muted));
+      console.log(color('  hub <list|import-hosts|add|tools|call>', theme.text) + color(' Manage Unified MCP Hub gateway', theme.muted));
       break;
     }
   }

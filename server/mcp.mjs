@@ -14,6 +14,7 @@ import {
 } from './catalog.mjs';
 import { listPlugins } from './plugins.mjs';
 import { searchTools } from './registry.mjs';
+import { mcpHub } from './mcp-hub.mjs';
 
 const tools = [
   {
@@ -22,7 +23,7 @@ const tools = [
     inputSchema: {
       type: 'object',
       properties: {
-        format: { type: 'string', enum: ['micro', 'catalog-map', 'compact', 'grouped', 'llms', 'json'], description: 'micro (default, ultra-low tokens so ALL skills fit in one call), catalog-map (~2k token provider/category map), compact (full columns), grouped, llms (llms.txt), or json.' },
+        format: { type: 'string', enum: ['micro', 'catalog-map', 'compact', 'grouped', 'llms', 'json'], description: 'micro (default, ultra-low tokens so ALL skills fit in one call), catalog-map (~1k token provider/category map), compact, grouped, llms (llms.txt), or json.' },
         category: { type: 'string' },
         provider: { type: 'string', description: 'Provider name e.g. Claude, OpenAI, Google, Microsoft, Vercel, Cloudflare, AWS, Supabase, Stripe.' },
         tier: { type: 'string', enum: ['S', 'A', 'B'], description: 'Filter by quality tier (S = 89-100 elite premier, A = 80-88 high quality, B = 68-79 curated).' },
@@ -36,7 +37,7 @@ const tools = [
   },
   {
     name: 'pack_skills_for_task',
-    description: 'FASTEST single-call workflow for AI agents: given a natural-language task, finds the top matching high-quality skills and returns their distilled or full instructions plus a compact index of adjacent skills in ONE sub-5ms response.',
+    description: 'FASTEST single-call workflow for AI agents: given a natural-language task, finds the top matching high-quality skills and returns their distilled or full instructions plus a compact index of adjacent skills in ONE sub-15ms response.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,7 +108,7 @@ const tools = [
   },
   {
     name: 'catalog_status',
-    description: 'Return exact total curated catalog count, quality tiers, provider coverage, offline cache coverage, and deduplication stats.',
+    description: 'Return exact total curated catalog count, quality tiers, provider coverage, offline cache coverage, deduplication stats, and MCP Hub server count.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -122,17 +123,93 @@ const tools = [
   },
   {
     name: 'search_mcp_registry',
-    description: 'Search the public MCP server registry.',
+    description: 'Search the public MCP server registry (registry.modelcontextprotocol.io) to discover external MCP servers you can register into DeepSkills Hub.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
+  },
+  // Unified MCP Hub Gateway Tools — Use ALL MCP servers through ONE DeepSkills MCP
+  {
+    name: 'hub_list_servers',
+    description: 'List all upstream MCP servers connected through the DeepSkills Unified MCP Hub (optionally scanning local Claude/Cursor/VS Code/Codex/Gemini host configs).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        scanHostConfigs: { type: 'boolean', description: 'Also list MCP servers discovered in local host configs that can be imported.' },
+      },
+    },
+  },
+  {
+    name: 'hub_register_server',
+    description: 'Register an upstream stdio or HTTP MCP server inside DeepSkills Hub so AI agents can discover and invoke its tools through this single DeepSkills MCP.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Short server ID (e.g. "github", "context7", "postgres").' },
+        command: { type: 'string', description: 'Executable for stdio MCP servers (e.g. "npx", "node").' },
+        args: { type: 'array', items: { type: 'string' }, description: 'CLI args for stdio MCP server.' },
+        env: { type: 'object', description: 'Optional environment variables for stdio server.' },
+        url: { type: 'string', description: 'Endpoint URL for Streamable HTTP MCP servers.' },
+        headers: { type: 'object', description: 'Optional HTTP headers.' },
+        description: { type: 'string' },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'hub_remove_server',
+    description: 'Unregister and disconnect an upstream MCP server from DeepSkills Hub.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'hub_list_tools',
+    description: 'Lazily discover and search tools across one or ALL upstream MCP servers connected to DeepSkills Hub without bloating the base system prompt.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        server: { type: 'string', description: 'Optional specific hub server name; omit to inspect all registered servers.' },
+        query: { type: 'string', description: 'Optional filter keyword across server/tool name and description.' },
+        refresh: { type: 'boolean', description: 'Force refresh cached tool list from upstream server.' },
+      },
+    },
+  },
+  {
+    name: 'hub_call_tool',
+    description: 'Invoke ANY tool on ANY upstream MCP server registered in DeepSkills Hub right through this single DeepSkills MCP connection.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        server: { type: 'string', description: 'Registered hub server name (from hub_list_servers).' },
+        tool: { type: 'string', description: 'Tool name exposed by that server (from hub_list_tools).' },
+        arguments: { type: 'object', description: 'Arguments object to forward to the upstream MCP tool.' },
+      },
+      required: ['server', 'tool'],
+    },
+  },
+  {
+    name: 'hub_route_task',
+    description: 'One-shot unified router: given a natural-language task, returns matching DeepSkills skills + matching live Hub MCP tools ready for hub_call_tool (+ optional public MCP registry suggestions).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'Natural-language task to solve.' },
+        includeRegistry: { type: 'boolean', description: 'Also query public MCP registry if no local hub tools match (default false).' },
+        topSkills: { type: 'number', minimum: 1, maximum: 10 },
+      },
+      required: ['task'],
+    },
   },
 ];
 
 const resources = [
   { uri: 'deepskills://index/all', name: 'DeepSkills Complete Micro Index', description: 'Ultra-compact index of every curated high-quality skill in DeepSkills (~18 tok/skill).', mimeType: 'text/plain' },
-  { uri: 'deepskills://index/map', name: 'DeepSkills Catalog Map', description: '2k-token overview map of all providers, categories, and top skills.', mimeType: 'text/plain' },
+  { uri: 'deepskills://index/map', name: 'DeepSkills Catalog Map', description: '1k-token overview map of all providers, categories, and top skills.', mimeType: 'text/plain' },
   { uri: 'deepskills://index/tier-s', name: 'DeepSkills Tier-S Premier Skills', description: 'Compact index of elite Tier-S (89-100 score) official & trending skills.', mimeType: 'text/plain' },
   { uri: 'deepskills://index/trending', name: 'DeepSkills Trending Skills Index', description: 'Compact index of top trending high-install skills across all providers.', mimeType: 'text/plain' },
   { uri: 'deepskills://llms.txt', name: 'DeepSkills llms.txt', description: 'LLM-optimized markdown directory of all indexed skills grouped by category.', mimeType: 'text/markdown' },
+  { uri: 'deepskills://hub/servers', name: 'DeepSkills Unified MCP Hub Servers', description: 'JSON list of upstream MCP servers federated behind this single DeepSkills MCP.', mimeType: 'application/json' },
 ];
 
 async function handle(msg) {
@@ -145,7 +222,7 @@ async function handle(msg) {
           ? msg.params.protocolVersion
           : '2025-06-18',
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: 'deepskills', version: '2.0.0' },
+        serverInfo: { name: 'deepskills', version: '2.1.0' },
       };
     } else if (msg.method === 'ping') {
       result = {};
@@ -162,6 +239,7 @@ async function handle(msg) {
       else if (uri === 'deepskills://index/tier-s') data = aiIndex({ format: 'compact', tier: 'S' }).text;
       else if (uri === 'deepskills://index/trending') data = aiIndex({ format: 'compact', trendingOnly: true }).text;
       else if (uri === 'deepskills://llms.txt') { data = aiIndex({ format: 'llms' }).text; mimeType = 'text/markdown'; }
+      else if (uri === 'deepskills://hub/servers') { data = JSON.stringify(await mcpHub.listServers(), null, 2); mimeType = 'application/json'; }
       else throw new Error('Unknown resource URI');
       result = { contents: [{ uri, mimeType, text: data }] };
     } else if (msg.method === 'tools/call') {
@@ -239,6 +317,7 @@ async function handle(msg) {
           value = stats();
         } else if (name === 'catalog_status') {
           const s = stats();
+          const hub = await mcpHub.listServers();
           value = {
             total: s.total,
             cachedLocally: s.cachedLocally,
@@ -249,8 +328,62 @@ async function handle(msg) {
             providers: s.providers,
             categories: s.categories,
             curation: s.curation,
+            mcpHubServers: hub.registeredCount,
             fastReadTools: ['read_all_skills_index', 'pack_skills_for_task', 'read_skills_batch', 'get_trending_skills'],
-            snapshotScope: `All ${s.total} high-quality deduplicated skills are indexed (${s.cachedLocally}/${s.total} cached locally in SQLite for sub-5ms offline batch reads). Use read_all_skills_index to scan every skill in one call, or pack_skills_for_task for one-shot multi-skill loading.`,
+            mcpHubTools: ['hub_list_servers', 'hub_register_server', 'hub_remove_server', 'hub_list_tools', 'hub_call_tool', 'hub_route_task'],
+            snapshotScope: `All ${s.total} curated high-quality skills are indexed (${s.cachedLocally}/${s.total} cached offline) and ${hub.registeredCount} upstream MCP server(s) are federated via DeepSkills Unified MCP Hub.`,
+          };
+        } else if (name === 'hub_list_servers') {
+          value = await mcpHub.listServers({ scanHostConfigs: Boolean(a.scanHostConfigs) });
+        } else if (name === 'hub_register_server') {
+          value = await mcpHub.registerServer(a);
+        } else if (name === 'hub_remove_server') {
+          value = await mcpHub.removeServer(String(a.name || ''));
+        } else if (name === 'hub_list_tools') {
+          value = await mcpHub.listTools({
+            server: String(a.server || ''),
+            query: String(a.query || ''),
+            refresh: Boolean(a.refresh),
+          });
+        } else if (name === 'hub_call_tool') {
+          value = await mcpHub.callTool({
+            server: String(a.server || ''),
+            tool: String(a.tool || ''),
+            arguments: a.arguments || {},
+          });
+        } else if (name === 'hub_route_task') {
+          const task = String(a.task || '');
+          const skills = recommend(task, Number(a.topSkills) || 5).map(s => ({
+            id: s.id, name: s.name, provider: s.provider, category: s.category,
+            qualityScore: s.quality_score, qualityTier: s.quality_tier, digest: s.digest,
+          }));
+          const tokens = [...new Set(task.toLowerCase().match(/[a-z0-9]{2,}/g) || [])];
+          const allHub = await mcpHub.listTools({});
+          const matchedHubTools = allHub.tools
+            .map(t => {
+              const hay = `${t.server} ${t.name} ${t.description}`.toLowerCase();
+              const hits = tokens.filter(tok => hay.includes(tok)).length;
+              return { ...t, relevance: hits };
+            })
+            .filter(t => t.relevance > 0)
+            .sort((a, b) => b.relevance - a.relevance)
+            .slice(0, 15);
+          let registrySuggestions = [];
+          if (a.includeRegistry && matchedHubTools.length === 0 && tokens.length) {
+            try {
+              const reg = await searchTools(tokens.slice(0, 3).join(' '));
+              registrySuggestions = (reg.items || []).slice(0, 5);
+            } catch {}
+          }
+          value = {
+            task,
+            skills,
+            hubTools: matchedHubTools,
+            hubServersConnected: allHub.serversQueried,
+            ...(registrySuggestions.length ? { registrySuggestions } : {}),
+            nextStep: matchedHubTools.length
+              ? 'Use pack_skills_for_task for skill instructions and hub_call_tool(server, tool, arguments) to execute any matched MCP tool.'
+              : 'Use pack_skills_for_task for skill instructions. Register upstream MCP servers via hub_register_server (or CLI `hub import-hosts`) to call all MCPs through DeepSkills.',
           };
         } else {
           throw new Error('Unknown tool');
@@ -270,3 +403,4 @@ async function handle(msg) {
 for await (const line of readline.createInterface({ input: process.stdin })) {
   try { await handle(JSON.parse(line)); } catch { /* Ignore malformed input lines. */ }
 }
+mcpHub.closeAll();
