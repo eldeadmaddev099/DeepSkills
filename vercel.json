@@ -3,8 +3,34 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "catalog/seed.json"
+    }
+  },
+  "headers": [
+    {
+      "source": "/(llms\\.txt|cdn/.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/(api/mcp|mcp)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Mcp-Session-Id, Accept" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.mjs" },
-    { "source": "/((?!api/.*).*)", "destination": "/index.html" }
+    { "source": "/mcp", "destination": "/api/index.mjs" },
+    { "source": "/install.ps1", "destination": "/api/index.mjs" },
+    { "source": "/install.sh", "destination": "/api/index.mjs" },
+    { "source": "/cdn/skills/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/((?!api/|cdn/|llms\\.txt|favicon\\.svg|assets/).*)", "destination": "/index.html" }
   ]
 }

@@ -141,7 +141,35 @@ if (!process.env.DEEPSKILLS_NO_SEED && !db.prepare('SELECT count(*) AS n FROM sk
   const seed = JSON.parse(readFileSync(seedFile, 'utf8'));
   db.exec('BEGIN');
   try {
-    for (const r of seed.skills || []) upsertSkillRow(r);
+    const insertSkill = db.prepare(`
+      INSERT OR REPLACE INTO skills (
+        id, name, description, category, source, repo, file, revision, updated,
+        canonical_slug, provider, quality_score, quality_tier, installs, verified, trending,
+        word_count, token_estimate, content_hash, digest, triggers, has_content, content, distilled
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL)
+    `);
+    const insertFts = db.prepare('INSERT INTO skill_search VALUES (?,?,?,?,?)');
+    for (const r of seed.skills || []) {
+      const slug = r.canonical_slug || canonicalSlug(r.name);
+      const prov = r.provider || resolveProvider(r.source, r.repo);
+      const score = Number.isFinite(r.quality_score) ? r.quality_score : (isOfficialRepo(r.repo) ? 75 : 68);
+      const tier = r.quality_tier || qualityTier(score);
+      const verified = r.verified != null ? Number(Boolean(r.verified)) : (isOfficialRepo(r.repo) ? 1 : 0);
+      const installs = Number(r.installs || 0);
+      const trending = r.trending != null ? Number(Boolean(r.trending)) : (installs >= 5000 ? 1 : 0);
+      const digest = r.digest || (r.description || '').slice(0, 180);
+      const triggers = Array.isArray(r.triggers) ? r.triggers.join(',') : String(r.triggers || '');
+      insertSkill.run(
+        r.id, r.name, r.description, r.category, r.source, r.repo, r.file, r.revision, r.updated,
+        slug, prov, score, tier, installs, verified, trending,
+        Number(r.word_count || 0), Number(r.token_estimate || 0),
+        String(r.content_hash || ''), digest, triggers, 0
+      );
+      insertFts.run(
+        r.id, r.name, r.description, r.category,
+        [prov, r.repo, triggers.replaceAll(',', ' ')].filter(Boolean).join(' ')
+      );
+    }
     const state = db.prepare('INSERT OR REPLACE INTO source_state VALUES (?,?,?,?,NULL)');
     for (const s of seed.sources || []) state.run(s.id, s.revision, s.synced, s.count);
     const pluginInsert = db.prepare('INSERT OR REPLACE INTO plugins VALUES (?,?,?,?,?,?,?,?)');

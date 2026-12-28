@@ -154,6 +154,24 @@ The local stdio server is `server/mcp-entry.mjs` and exposes fast AI-native tool
 
 MCP Resources: `deepskills://index/all`, `deepskills://index/map`, `deepskills://index/tier-s`, `deepskills://index/trending`, `deepskills://llms.txt`, and `deepskills://hub/servers`. HTTP endpoints also expose `/llms.txt`, `/api/ai/index`, `/api/ai/batch`, `/api/ai/pack`, and `/api/hub/*`.
 
+### Hosted on Vercel (Global Skill CDN + Remote Streamable HTTP MCP)
+
+When deployed to Vercel, DeepSkills works globally with zero local clone required:
+
+- **One-line Windows PowerShell MCP installer**: `irm https://<your-domain>/install.ps1 | iex`
+- **One-line macOS / Linux MCP installer**: `curl -fsSL https://<your-domain>/install.sh | sh`
+- **Install any skill from CDN**: `irm "https://<your-domain>/install.ps1?skill=frontend-design" | iex`
+- **Install top-15 trending pack**: `irm "https://<your-domain>/install.ps1?trending=15" | iex`
+- **Remote Streamable HTTP MCP endpoint**: `https://<your-domain>/api/mcp` (and `/mcp`)
+- **Global Edge CDN endpoints**:
+  - `/llms.txt` — LLM-optimized full directory
+  - `/cdn/index.txt` — Ultra-compact micro index of all curated skills
+  - `/cdn/map.txt` — 1k-token provider & category map
+  - `/cdn/tier-s.txt` — Premier Tier-S skills index
+  - `/cdn/trending.txt` — Top 200 trending skills
+  - `/cdn/skills/<name>/SKILL.md` — Edge-cached raw `SKILL.md`
+  - `/cdn/skills/<name>/distilled.md` — Edge-cached token-optimized `SKILL.md`
+
 ### Use All MCPs Through One MCP (Unified Hub)
 
 Instead of registering dozens of MCP servers in every AI app, import or add your upstream MCP servers into DeepSkills Hub once and keep only `deepskills` connected to Claude, Cursor, Codex, VS Code, or Gemini CLI:

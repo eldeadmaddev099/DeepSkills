@@ -205,10 +205,18 @@ function AiFastReadModal({ stats, onClose, notify }) {
         {[['', 'All'], ['S', 'Tier S'], ['A', 'Tier A']].map(([v, label]) => <button key={label} className={tier === v ? 'chip selected' : 'chip'} onClick={() => setTier(v)}>{label}</button>)}
       </div>
     </div>
+    <div className="detail-label">GLOBAL CDN & REMOTE MCP ENDPOINTS</div>
+    <div className="cdn-links">
+      <a className="secondary-btn" href="/api/mcp" target="_blank" rel="noreferrer">Remote MCP (/api/mcp) <ArrowUpRight size={13}/></a>
+      <a className="secondary-btn" href="/cdn/index.txt" target="_blank" rel="noreferrer">/cdn/index.txt <ArrowUpRight size={13}/></a>
+      <a className="secondary-btn" href="/cdn/tier-s.txt" target="_blank" rel="noreferrer">/cdn/tier-s.txt <ArrowUpRight size={13}/></a>
+      <a className="secondary-btn" href="/cdn/map.txt" target="_blank" rel="noreferrer">/cdn/map.txt <ArrowUpRight size={13}/></a>
+      <a className="secondary-btn" href="/llms.txt" target="_blank" rel="noreferrer">/llms.txt <ArrowUpRight size={13}/></a>
+    </div>
     {indexData?.text && <>
       <pre className="preview">{indexData.text.slice(0, 2200)}</pre>
       <div className="dialog-actions">
-        <a className="secondary-btn" href="/llms.txt" target="_blank" rel="noreferrer">Open /llms.txt <ArrowUpRight size={13}/></a>
+        <button className="secondary-btn" onClick={() => copyText(`${window.location.origin}/api/mcp`, 'Remote MCP URL')}><Copy size={13}/> Copy MCP URL</button>
         <button className="primary" onClick={() => copyText(indexData.text, 'Full AI index')}><Copy size={14}/> Copy full index</button>
       </div>
     </>}
@@ -303,16 +311,31 @@ function App() {
     try { const r = await post('/skills/' + id + '/favorite'); notify(r.favorite ? 'Saved to your collection' : 'Removed from saved skills'); setRefresh(x => x + 1); }
     catch (e) { notify(e.message); }
   }
+  async function copyQuick(text, label) {
+    try { await navigator.clipboard.writeText(text); notify(label + ' copied'); }
+    catch { notify('Select and copy manually'); }
+  }
   async function install() {
-    try { const r = await post('/skills/' + selected + '/install'); setModal(''); notify('Installed to ' + r.target); setRefresh(x => x + 1); }
-    catch (e) { notify(e.message); }
+    try {
+      const r = await post('/skills/' + selected + '/install');
+      if (r.hosted && r.commandWindows) {
+        await copyQuick(r.commandWindows, 'CDN install command');
+        setModal('');
+      } else {
+        setModal(''); notify('Installed to ' + r.target); setRefresh(x => x + 1);
+      }
+    } catch (e) { notify(e.message); }
   }
   async function installTrendingPack() {
     setBatchInstalling(true);
     try {
       const r = await post('/skills/install-batch', { trendingCount: 15 });
-      notify(`Installed ${r.installed.length} trending skills (${r.skipped.length} already installed)`);
-      setRefresh(x => x + 1);
+      if (r.hosted && r.commandWindows) {
+        await copyQuick(r.commandWindows, 'Top-15 trending CDN command');
+      } else {
+        notify(`Installed ${r.installed.length} trending skills (${r.skipped.length} already installed)`);
+        setRefresh(x => x + 1);
+      }
     } catch (e) {
       notify(e.message);
     } finally {
@@ -334,6 +357,12 @@ function App() {
   }
 
   const current = items.find(s => s.id === selected);
+  const origin = typeof window !== 'undefined' ? window.location.origin : (stats?.baseUrl || '');
+  const isHosted = Boolean(stats?.hosted);
+  const detailSlug = detail?.canonical_slug || detail?.name || '';
+  const detailCdnUrl = detailSlug ? `${origin}/cdn/skills/${encodeURIComponent(detailSlug)}/SKILL.md` : '';
+  const detailWinCmd = detailSlug ? `irm "${origin}/install.ps1?skill=${encodeURIComponent(detailSlug)}" | iex` : '';
+  const detailUnixCmd = detailSlug ? `curl -fsSL "${origin}/install.sh?skill=${encodeURIComponent(detailSlug)}" | sh` : '';
   const providers = stats?.providers || [];
   const visibleProviders = showAllProviders ? providers : providers.slice(0, 14);
   const detailProvider = providers.find(p => p.name === detail?.provider);
@@ -503,25 +532,47 @@ function App() {
     </div>
 
     {notice && <div className="toast" role="status"><Check size={16}/>{notice}<button onClick={() => setNotice('')}><X size={14}/></button></div>}
-    {modal && <div className="overlay" onMouseDown={() => setModal('')}><div className={'dialog ' + (modal === 'ai' ? 'dialog-wide' : '')} role="dialog" aria-modal="true" onMouseDown={e => e.stopPropagation()}>
+    {modal && <div className="overlay" onMouseDown={() => setModal('')}><div className={'dialog ' + ((modal === 'ai' || modal === 'connect' || modal === 'install') ? 'dialog-wide' : '')} role="dialog" aria-modal="true" onMouseDown={e => e.stopPropagation()}>
       <div className="dialog-head">
         <h2>{modal === 'install' ? 'Install skill' : modal === 'sources' ? 'Official sources' : modal === 'connect' ? 'Connect AI agents' : modal === 'ai' ? 'AI Fast-Read Engine' : 'About DeepSkills'}</h2>
         <button className="icon-button" onClick={() => setModal('')}><X size={18}/></button>
       </div>
       {modal === 'ai' ? <AiFastReadModal stats={stats} onClose={() => setModal('')} notify={notify}/>
-      : modal === 'install' ? <><p>Install <b>{detail?.name}</b> into the workspace’s <code>.agents/skills</code> directory.</p><div className="path-box">{stats?.workspace}</div><p>Existing skills with the same name will be preserved.</p><div className="dialog-actions"><button onClick={() => setModal('')}>Cancel</button><button className="primary" onClick={install}><Download size={15}/> Install skill</button></div></>
+      : modal === 'install' ? <>
+        {!isHosted && <><p>Install <b>{detail?.name}</b> directly into this local workspace’s <code>.agents/skills</code> folder:</p><div className="path-box">{stats?.workspace}</div></>}
+        <div className="detail-label">ONE-LINE CDN INSTALL (ANY PROJECT · WINDOWS POWERSHELL)</div>
+        <div className="path-box setup-command">{detailWinCmd}</div>
+        <div className="detail-label">ONE-LINE CDN INSTALL (MACOS / LINUX)</div>
+        <div className="path-box setup-command">{detailUnixCmd}</div>
+        <div className="detail-label">DIRECT SKILL CDN URL</div>
+        <div className="path-box setup-command">{detailCdnUrl}</div>
+        <div className="dialog-actions">
+          <a className="secondary-btn" href={detailCdnUrl} download={`${detailSlug}-SKILL.md`} target="_blank" rel="noreferrer"><FileText size={14}/> Open / Download SKILL.md</a>
+          <button className="secondary-btn" onClick={() => copyQuick(detailWinCmd, 'Windows install command')}><Copy size={14}/> Copy PS command</button>
+          {!isHosted && <button className="primary" onClick={install}><Download size={15}/> Install locally</button>}
+          {isHosted && <button className="primary" onClick={() => copyQuick(detailUnixCmd, 'Unix install command')}><Copy size={14}/> Copy curl command</button>}
+        </div>
+      </>
       : modal === 'sources' ? <><p>Refresh any configured official source to re-score, deduplicate, and cache its latest skills.</p><div className="source-manager">{(stats?.sources || []).map(s => <div key={s.id}><i style={{ background: s.color }}/><span><b>{s.label}</b><small>{s.error || (s.synced ? `${num(s.count)} skills · Synced ${new Date(s.synced).toLocaleDateString()}` : `${num(s.count)} skills`)}</small></span><button disabled={stats.syncing.includes(s.id)} onClick={() => sync(s.id)}><RefreshCw size={14}/>{stats.syncing.includes(s.id) ? 'Syncing' : 'Sync'}</button></div>)}</div></>
       : modal === 'connect' ? <>
-        <div className="setup-banner"><div className="setup-banner-icon"><Cable size={20}/></div><div><span>UNIVERSAL MCP + SKILLS HUB</span><h3>Connect DeepSkills once</h3><p>Connects all {num(stats?.total)} curated skills and auto-imports your existing MCP servers into one unified hub.</p></div></div>
-        <div className="setup-step"><span>01</span><div><b>Open PowerShell</b><small>Run inside this workspace.</small></div></div>
-        <div className="path-box setup-command">{stats?.setupCommand || 'Run scripts/Connect-DeepSkills.ps1 from the DeepSkills folder.'}</div>
-        <div className="dialog-actions"><button className="primary" onClick={async () => { try { await navigator.clipboard.writeText(stats.setupCommand); notify('Command copied'); } catch { notify('Select and copy the command manually'); } }}><Copy size={15}/> Copy command</button></div>
-        <div className="setup-step"><span>02</span><div><b>Use fast batch MCP tools</b><small><code>read_all_skills_index</code>, <code>pack_skills_for_task</code>, and <code>read_skills_batch</code> run in &lt;5ms offline.</small></div></div>
+        <div className="setup-banner"><div className="setup-banner-icon"><Cable size={20}/></div><div><span>{isHosted ? 'CLOUD REMOTE MCP + SKILL CDN' : 'UNIVERSAL MCP + SKILLS HUB'}</span><h3>Connect DeepSkills once</h3><p>{isHosted ? `Zero-clone hosted MCP & Global CDN for all ${num(stats?.total)} curated skills.` : `Connects all ${num(stats?.total)} curated skills and auto-imports your local MCP servers into one unified hub.`}</p></div></div>
+        <div className="setup-step"><span>01</span><div><b>{isHosted ? 'One-line Cloud Installer (Windows PowerShell)' : 'Local Unified Hub Installer (Windows PowerShell)'}</b><small>{isHosted ? 'Connects all detected AI apps directly to this hosted Vercel MCP server.' : 'Connects all detected AI apps and auto-imports existing MCP servers.'}</small></div></div>
+        <div className="path-box setup-command">{isHosted ? `irm ${origin}/install.ps1 | iex` : (stats?.setupCommand || `irm ${origin}/install.ps1 | iex`)}</div>
+        <div className="dialog-actions">
+          <button className="primary" onClick={() => copyQuick(isHosted ? `irm ${origin}/install.ps1 | iex` : (stats?.setupCommand || ''), 'PowerShell command')}><Copy size={15}/> Copy PowerShell</button>
+          <button className="secondary-btn" onClick={() => copyQuick(`curl -fsSL ${origin}/install.sh | sh`, 'macOS/Linux command')}><Copy size={14}/> Copy macOS/Linux</button>
+        </div>
+        <div className="setup-step"><span>02</span><div><b>Direct Remote MCP URL (Streamable HTTP)</b><small>Paste directly into Claude Code, Cursor, VS Code, Codex, Windsurf, Cline, or web MCP connectors.</small></div></div>
+        <div className="path-box setup-command">{`${origin}/api/mcp`}</div>
+        <div className="dialog-actions">
+          <button className="secondary-btn" onClick={() => copyQuick(`${origin}/api/mcp`, 'Remote MCP URL')}><Copy size={14}/> Copy MCP URL</button>
+          <a className="secondary-btn" href="/api/mcp" target="_blank" rel="noreferrer">Inspect MCP Card <ArrowUpRight size={13}/></a>
+        </div>
         <div className="host-grid" aria-label="Supported AI applications">
           {['Claude Desktop', 'Claude Code', 'Codex', 'Cursor', 'VS Code', 'VS Code Insiders', 'Gemini CLI', 'Cline', 'Windsurf', 'OpenCode'].map(name => <span key={name}><Check size={12}/>{name}</span>)}
         </div>
-        <p className="setup-note">Add <code>-Preview</code> to inspect changes first. Web-only services can use <code>/llms.txt</code> or <code>/api/ai/index</code>.</p>
-      </> : <><Mark/><p>DeepSkills is a high-quality, deduplicated local catalog of AI agent skills across Claude and every major provider. Every skill is quality-scored, stripped of duplicates and low-quality stubs, and cached locally in SQLite so AI models can read all skills at once in milliseconds.</p><p>Use Ctrl+K to search, click <b>AI Fast Read</b> to pack context or export <code>llms.txt</code>, or connect MCP clients with one command.</p></>}
+        <p className="setup-note">Skill CDN: <code>/llms.txt</code> · <code>/cdn/index.txt</code> · <code>/cdn/tier-s.txt</code> · <code>/cdn/skills/&#123;name&#125;/SKILL.md</code></p>
+      </> : <><Mark/><p>DeepSkills is a high-quality, deduplicated AI agent skill catalog, global skill CDN, and Unified MCP server across Claude and every major provider. Every skill is quality-scored, stripped of duplicates and low-quality stubs, and served in milliseconds.</p><p>Use Ctrl+K to search, click <b>AI Fast Read</b> to pack context or open CDN endpoints, or click <b>Connect agents</b> for one-line cloud/local MCP setup.</p></>}
     </div></div>}
   </div>;
 }

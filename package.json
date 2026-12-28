@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "dev": "concurrently -k \"node server/app.mjs\" \"vite --host 127.0.0.1\"",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-cdn.mjs",
+    "build:cdn": "node scripts/build-cdn.mjs",
     "start": "node server/app.mjs",
     "sync": "node server/sync.mjs",
     "cli": "node server/cli.mjs",

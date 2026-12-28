@@ -21,20 +21,30 @@ import { getCollections } from './collections.mjs';
 import { listPlugins } from './plugins.mjs';
 import { searchTools } from './registry.mjs';
 import { mcpHub } from './mcp-hub.mjs';
+import { mountRemoteAndCdnRoutes, resolveBaseUrl } from './remote-kit.mjs';
 
 const app = express();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspace = path.resolve(process.env.DEEPSKILLS_WORKSPACE || root);
 const jobs = new Map();
 
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '128kb' }));
+mountRemoteAndCdnRoutes(app, { hosted: false });
 
-app.get('/api/stats', (_req, res) => res.json({
-  ...stats(),
-  workspace,
-  syncing: [...jobs.keys()],
-  setupCommand: "& '" + path.join(root, 'scripts', 'Connect-DeepSkills.ps1').replaceAll("'", "''") + "'",
-}));
+app.get('/api/stats', (req, res) => {
+  const base = resolveBaseUrl(req);
+  res.json({
+    ...stats(),
+    hosted: false,
+    baseUrl: base,
+    mcpUrl: `${base}/api/mcp`,
+    workspace,
+    syncing: [...jobs.keys()],
+    setupCommand: "& '" + path.join(root, 'scripts', 'Connect-DeepSkills.ps1').replaceAll("'", "''") + "'",
+    setupCommandCloud: `irm ${base}/install.ps1 | iex`,
+    setupCommandUnix: `curl -fsSL ${base}/install.sh | sh`,
+  });
+});
 
 app.get('/api/collections', (_req, res) => res.json(getCollections(db)));
 app.get('/api/plugins', (req, res) => res.json(listPlugins(db, String(req.query.q || '')).slice(0, 200)));
