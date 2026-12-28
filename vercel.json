@@ -5,7 +5,7 @@
   "framework": "vite",
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "catalog/seed.json"
+      "includeFiles": "{catalog/seed.json,banner.txt}"
     }
   },
   "headers": [

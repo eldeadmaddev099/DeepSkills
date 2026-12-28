@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   db,
   getSkill,
@@ -13,6 +16,27 @@ import {
 import { listPlugins } from './plugins.mjs';
 import { searchTools } from './registry.mjs';
 import { distillContent, canonicalSlug } from './quality.mjs';
+
+const FALLBACK_BANNER = ` ██████████                                █████████  █████       ███  ████  ████         
+░░███░░░░███                              ███░░░░░███░░███       ░░░  ░░███ ░░███         
+ ░███   ░░███  ██████   ██████  ████████ ░███    ░░░  ░███ █████ ████  ░███  ░███   █████ 
+ ░███    ░███ ███░░███ ███░░███░░███░░███░░█████████  ░███░░███ ░░███  ░███  ░███  ███░░  
+ ░███    ░███░███████ ░███████  ░███ ░███ ░░░░░░░░███ ░██████░   ░███  ░███  ░███ ░░█████ 
+ ░███    ███ ░███░░░  ░███░░░   ░███ ░███ ███    ░███ ░███░░███  ░███  ░███  ░███  ░░░░███
+ ██████████  ░░██████ ░░██████  ░███████ ░░█████████  ████ █████ █████ █████ █████ ██████ 
+░░░░░░░░░░    ░░░░░░   ░░░░░░   ░███░░░   ░░░░░░░░░  ░░░░ ░░░░░ ░░░░░ ░░░░░ ░░░░░ ░░░░░░  
+                                ░███                                                      
+                                █████                                                     
+                               ░░░░░`;
+
+function loadBannerText() {
+  try {
+    const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'banner.txt');
+    return readFileSync(file, 'utf8').replace(/\r\n/g, '\n').trimEnd();
+  } catch {
+    return FALLBACK_BANNER;
+  }
+}
 
 const REMOTE_MCP_TOOLS = [
   {
@@ -285,25 +309,54 @@ export function generatePowerShellInstaller(baseUrl, { skill = '', trending = 0 
   const safeBase = baseUrl.replace(/'/g, "''");
   const cleanSkill = skill ? canonicalSlug(skill) : '';
   const cleanTrending = Math.min(50, Math.max(0, Number(trending) || 0));
+  const banner = loadBannerText();
+
+  const asciiEncodedBanner = banner.replaceAll('█', '#').replaceAll('░', '.');
+
+  const bannerBlock = `$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+$esc = [char]27
+$vViolet = "$esc[38;2;161;138;255m"
+$vStrong = "$esc[38;2;179;159;255m"
+$vMuted  = "$esc[38;2;146;147;158m"
+$vGreen  = "$esc[38;2;117;216;165m"
+$vYellow = "$esc[38;2;226;190;132m"
+$vReset  = "$esc[0m"
+$cols = 100
+try { if ($Host.UI.RawUI.WindowSize.Width -gt 0) { $cols = $Host.UI.RawUI.WindowSize.Width } } catch {}
+$blk = [string][char]0x2588
+$shd = [string][char]0x2591
+$bannerText = (@'
+${asciiEncodedBanner}
+'@).Replace('#', $blk).Replace('.', $shd)
+Write-Host ""
+if ($cols -ge 96) {
+  foreach ($line in ($bannerText -split "\`r?\`n")) { Write-Host "$vViolet$line$vReset" }
+} else {
+  Write-Host "$vViolet  +======================================+$vReset"
+  Write-Host "$vStrong  |           DEEP SKILLS                |$vReset"
+  Write-Host "$vViolet  +======================================+$vReset"
+}
+`;
 
   if (cleanSkill) {
-    return `$ErrorActionPreference = 'Stop'
-$base = '${safeBase}'
+    return `${bannerBlock}$base = '${safeBase}'
 $skill = '${cleanSkill}'
 $dest = Join-Path (Get-Location) ".agents\\skills\\$skill"
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 $url = "$base/cdn/skills/$skill/SKILL.md"
-Write-Host "Installing $skill from DeepSkills CDN ($url)..." -ForegroundColor Cyan
+Write-Host "$vStrong  CDN SKILL INSTALLER$vReset"
+Write-Host "$vMuted  Downloading $skill from $url...$vReset"
 Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile (Join-Path $dest 'SKILL.md')
-Write-Host "Installed $skill -> $dest\\SKILL.md" -ForegroundColor Green
+Write-Host "$vGreen  + Installed $skill -> $dest\\SKILL.md$vReset"
+Write-Host ""
 `;
   }
 
   if (cleanTrending > 0) {
-    return `$ErrorActionPreference = 'Stop'
-$base = '${safeBase}'
+    return `${bannerBlock}$base = '${safeBase}'
 $count = ${cleanTrending}
-Write-Host "Fetching top $count trending skills from DeepSkills CDN..." -ForegroundColor Cyan
+Write-Host "$vStrong  CDN TRENDING PACK INSTALLER (TOP $count)$vReset"
 $data = Invoke-RestMethod -Uri "$base/api/skills/trending?limit=$count"
 $installed = 0
 foreach ($s in $data.items) {
@@ -315,79 +368,156 @@ foreach ($s in $data.items) {
   try {
     Invoke-WebRequest -UseBasicParsing -Uri "$base/cdn/skills/$slug/SKILL.md" -OutFile (Join-Path $dest 'SKILL.md')
     $installed++
-    Write-Host "  + $slug" -ForegroundColor Green
+    Write-Host "$vGreen  + $slug$vReset"
   } catch {
-    Write-Host "  ! skipped $slug" -ForegroundColor Yellow
+    Write-Host "$vYellow  ! skipped $slug$vReset"
   }
 }
-Write-Host "Done: installed $installed trending skills into .agents\\skills" -ForegroundColor Green
+Write-Host "$vGreen  Done: installed $installed trending skills into .agents\\skills$vReset"
+Write-Host ""
 `;
   }
 
-  return `$ErrorActionPreference = 'Stop'
-$base = '${safeBase}'
+  return `${bannerBlock}$base = '${safeBase}'
 $mcpUrl = "$base/api/mcp"
+Write-Host "$vStrong  CLOUD MCP + SKILL CDN SETUP$vReset"
+Write-Host "$vMuted  Remote MCP : $mcpUrl$vReset"
+Write-Host "$vMuted  Skill CDN  : $base/cdn/index.txt  |  $base/llms.txt$vReset"
 Write-Host ""
-Write-Host "DeepSkills Cloud MCP Installer" -ForegroundColor Magenta
-Write-Host "Remote MCP: $mcpUrl" -ForegroundColor Cyan
-Write-Host "Skill CDN : $base/cdn/index.txt  |  $base/llms.txt" -ForegroundColor Gray
-Write-Host ""
+
+function Strip-JsonComments([string]$raw) {
+  $sb = New-Object System.Text.StringBuilder
+  $inStr = $false; $escCh = $false; $i = 0; $len = $raw.Length
+  while ($i -lt $len) {
+    $ch = $raw[$i]
+    if ($inStr) {
+      [void]$sb.Append($ch)
+      if ($escCh) { $escCh = $false }
+      elseif ($ch -eq '\\') { $escCh = $true }
+      elseif ($ch -eq '"') { $inStr = $false }
+      $i++; continue
+    }
+    if ($ch -eq '"') { $inStr = $true; [void]$sb.Append($ch); $i++; continue }
+    if ($ch -eq '/' -and ($i + 1) -lt $len -and $raw[$i + 1] -eq '/') {
+      while ($i -lt $len -and $raw[$i] -ne "\`n") { $i++ }
+      continue
+    }
+    if ($ch -eq '/' -and ($i + 1) -lt $len -and $raw[$i + 1] -eq '*') {
+      $i += 2
+      while (($i + 1) -lt $len -and -not ($raw[$i] -eq '*' -and $raw[$i + 1] -eq '/')) { $i++ }
+      $i += 2; continue
+    }
+    [void]$sb.Append($ch); $i++
+  }
+  return ([regex]::Replace($sb.ToString(), ',\\s*([}\\]])', '$1')).Trim()
+}
 
 function Set-JsonMcp($filePath, $rootKey, $entry) {
   $dir = Split-Path -Parent $filePath
-  if (-not (Test-Path $dir)) { return $false }
-  $obj = @{}
+  if (-not (Test-Path $dir)) { return 'missing' }
+  $obj = New-Object PSObject
   if (Test-Path $filePath) {
-    try { $obj = Get-Content $filePath -Raw | ConvertFrom-Json -AsHashtable } catch { Write-Host "  ! skipped $filePath (unreadable JSON)" -ForegroundColor Yellow; return $false }
-    Copy-Item $filePath "$filePath.deepskills.bak" -Force
+    $rawText = Get-Content -LiteralPath $filePath -Raw -Encoding UTF8
+    if ($rawText -and $rawText.Trim().Length -gt 0) {
+      try {
+        $clean = Strip-JsonComments $rawText
+        if ($clean.Length -gt 0) { $obj = $clean | ConvertFrom-Json }
+      } catch {
+        return 'unreadable'
+      }
+      if ($null -eq $obj -or -not ($obj -is [PSCustomObject])) { return 'unreadable' }
+    }
   }
-  if (-not $obj.ContainsKey($rootKey) -or $null -eq $obj[$rootKey]) { $obj[$rootKey] = @{} }
-  $obj[$rootKey]['deepskills'] = $entry
-  $obj | ConvertTo-Json -Depth 12 | Set-Content -Path $filePath -Encoding UTF8
-  return $true
+  $section = $obj.PSObject.Properties[$rootKey]
+  if ($null -eq $section -or $null -eq $section.Value) {
+    $sectionObj = New-Object PSObject
+    $obj | Add-Member -MemberType NoteProperty -Name $rootKey -Value $sectionObj -Force
+  } elseif (-not ($section.Value -is [PSCustomObject])) {
+    return 'unreadable'
+  } else {
+    $sectionObj = $section.Value
+  }
+  $existing = $sectionObj.PSObject.Properties['deepskills']
+  if ($null -ne $existing -and $null -ne $existing.Value) {
+    $existingJson = $existing.Value | ConvertTo-Json -Compress -Depth 8
+    $desiredJson = ([PSCustomObject]$entry) | ConvertTo-Json -Compress -Depth 8
+    if ($existingJson -eq $desiredJson) { return 'already' }
+  }
+  if (Test-Path $filePath) {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    Copy-Item -LiteralPath $filePath -Destination "$filePath.deepskills-$stamp.bak" -Force
+  }
+  $sectionObj | Add-Member -MemberType NoteProperty -Name 'deepskills' -Value ([PSCustomObject]$entry) -Force
+  $jsonOut = $obj | ConvertTo-Json -Depth 16
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText($filePath, $jsonOut + "\`n", $utf8NoBom)
+  return 'connected'
 }
 
-$httpEntry = @{ url = $mcpUrl }
-$vscodeEntry = @{ type = 'http'; url = $mcpUrl }
-$stdioBridge = @{ command = 'npx'; args = @('-y', 'mcp-remote', $mcpUrl) }
+$httpEntry   = [ordered]@{ url = $mcpUrl }
+$vscodeEntry = [ordered]@{ type = 'http'; url = $mcpUrl }
+$claudeCode  = [ordered]@{ type = 'http'; url = $mcpUrl }
+$stdioBridge = [ordered]@{ command = 'npx'; args = @('-y', 'mcp-remote', $mcpUrl) }
 
-$targets = @(
-  @{ Name = 'Claude Code'; File = (Join-Path $HOME '.claude.json'); Key = 'mcpServers'; Entry = @{ type = 'http'; url = $mcpUrl } },
-  @{ Name = 'Cursor'; File = (Join-Path $HOME '.cursor\\mcp.json'); Key = 'mcpServers'; Entry = $httpEntry },
-  @{ Name = 'VS Code'; File = (Join-Path $env:APPDATA 'Code\\User\\mcp.json'); Key = 'servers'; Entry = $vscodeEntry },
-  @{ Name = 'VS Code Insiders'; File = (Join-Path $env:APPDATA 'Code - Insiders\\User\\mcp.json'); Key = 'servers'; Entry = $vscodeEntry },
-  @{ Name = 'Gemini CLI'; File = (Join-Path $HOME '.gemini\\settings.json'); Key = 'mcpServers'; Entry = @{ httpUrl = $mcpUrl } },
-  @{ Name = 'Windsurf'; File = (Join-Path $HOME '.codeium\\windsurf\\mcp_config.json'); Key = 'mcpServers'; Entry = @{ serverUrl = $mcpUrl } },
-  @{ Name = 'Cline'; File = (Join-Path $HOME '.cline\\data\\settings\\cline_mcp_settings.json'); Key = 'mcpServers'; Entry = $httpEntry },
-  @{ Name = 'Claude Desktop'; File = (Join-Path $env:APPDATA 'Claude\\claude_desktop_config.json'); Key = 'mcpServers'; Entry = $stdioBridge }
-)
+$targets = [System.Collections.ArrayList]@()
+[void]$targets.Add(@{ Name = 'Claude Code'; File = (Join-Path $HOME '.claude.json'); Key = 'mcpServers'; Entry = $claudeCode })
+[void]$targets.Add(@{ Name = 'Claude Desktop'; File = (Join-Path $env:APPDATA 'Claude\\claude_desktop_config.json'); Key = 'mcpServers'; Entry = $stdioBridge })
+
+# Also detect Microsoft Store Claude Desktop package installs
+$pkgRoot = Join-Path $env:LOCALAPPDATA 'Packages'
+if (Test-Path $pkgRoot) {
+  Get-ChildItem -LiteralPath $pkgRoot -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue | ForEach-Object {
+    $storeCfg = Join-Path $_.FullName 'LocalCache\\Roaming\\Claude\\claude_desktop_config.json'
+    if (Test-Path (Split-Path -Parent $storeCfg)) {
+      [void]$targets.Add(@{ Name = 'Claude Desktop (Store)'; File = $storeCfg; Key = 'mcpServers'; Entry = $stdioBridge })
+    }
+  }
+}
+
+[void]$targets.Add(@{ Name = 'Cursor'; File = (Join-Path $HOME '.cursor\\mcp.json'); Key = 'mcpServers'; Entry = $httpEntry })
+[void]$targets.Add(@{ Name = 'VS Code'; File = (Join-Path $env:APPDATA 'Code\\User\\mcp.json'); Key = 'servers'; Entry = $vscodeEntry })
+[void]$targets.Add(@{ Name = 'VS Code Insiders'; File = (Join-Path $env:APPDATA 'Code - Insiders\\User\\mcp.json'); Key = 'servers'; Entry = $vscodeEntry })
+[void]$targets.Add(@{ Name = 'Gemini CLI'; File = (Join-Path $HOME '.gemini\\settings.json'); Key = 'mcpServers'; Entry = ([ordered]@{ httpUrl = $mcpUrl }) })
+[void]$targets.Add(@{ Name = 'Windsurf'; File = (Join-Path $HOME '.codeium\\windsurf\\mcp_config.json'); Key = 'mcpServers'; Entry = ([ordered]@{ serverUrl = $mcpUrl }) })
+[void]$targets.Add(@{ Name = 'Cline'; File = (Join-Path $HOME '.cline\\data\\settings\\cline_mcp_settings.json'); Key = 'mcpServers'; Entry = $httpEntry })
 
 $connected = 0
+$already = 0
+$skipped = 0
 foreach ($t in $targets) {
-  if (Set-JsonMcp $t.File $t.Key $t.Entry) {
-    Write-Host "  + Connected $($t.Name)" -ForegroundColor Green
+  $status = Set-JsonMcp $t.File $t.Key $t.Entry
+  if ($status -eq 'connected') {
+    Write-Host "$vGreen  + $($t.Name.PadRight(26))connected$vReset"
     $connected++
+  } elseif ($status -eq 'already') {
+    Write-Host "$vMuted  = $($t.Name.PadRight(26))already configured$vReset"
+    $already++
+  } elseif ($status -eq 'unreadable') {
+    Write-Host "$vYellow  ! $($t.Name.PadRight(26))skipped (unreadable JSON: $($t.File))$vReset"
+    $skipped++
   }
 }
 
 # Codex config.toml
 $codexFile = Join-Path $HOME '.codex\\config.toml'
 if (Test-Path (Split-Path -Parent $codexFile)) {
-  $raw = if (Test-Path $codexFile) { Get-Content $codexFile -Raw } else { '' }
+  $raw = if (Test-Path $codexFile) { Get-Content -LiteralPath $codexFile -Raw -Encoding UTF8 } else { '' }
   if ($raw -notmatch '\\[mcp_servers\\.deepskills\\]') {
-    if (Test-Path $codexFile) { Copy-Item $codexFile "$codexFile.deepskills.bak" -Force }
-    Add-Content -Path $codexFile -Value "\`n[mcp_servers.deepskills]\`nurl = \`"$mcpUrl\`"\`n"
-    Write-Host "  + Connected Codex" -ForegroundColor Green
+    if (Test-Path $codexFile) { Copy-Item -LiteralPath $codexFile -Destination "$codexFile.deepskills.bak" -Force }
+    Add-Content -LiteralPath $codexFile -Value "\`n[mcp_servers.deepskills]\`nurl = \`"$mcpUrl\`"\`n"
+    Write-Host "$vGreen  + $('Codex'.PadRight(26))connected$vReset"
     $connected++
   } else {
-    Write-Host "  = Codex already configured" -ForegroundColor Gray
+    Write-Host "$vMuted  = $('Codex'.PadRight(26))already configured$vReset"
+    $already++
   }
 }
 
 Write-Host ""
-Write-Host "Connected $connected AI app(s) to DeepSkills Cloud MCP ($mcpUrl)." -ForegroundColor Green
-Write-Host "Install any skill directly from CDN: irm \`"$base/install.ps1?skill=frontend-design\`" | iex" -ForegroundColor Cyan
-Write-Host "Restart affected AI apps to activate DeepSkills." -ForegroundColor Yellow
+Write-Host "$vStrong  Summary  $vGreen$connected connected$vReset  /  $vMuted$already already configured$vReset  /  $vYellow$skipped skipped$vReset"
+Write-Host "$vMuted  Install any skill from CDN: irm \`"$base/install.ps1?skill=frontend-design\`" | iex$vReset"
+Write-Host "$vStrong  Restart affected AI apps to activate DeepSkills.$vReset"
+Write-Host ""
 `;
 }
 
@@ -395,11 +525,19 @@ export function generateShellInstaller(baseUrl, { skill = '', trending = 0 } = {
   const safeBase = baseUrl.replace(/'/g, '');
   const cleanSkill = skill ? canonicalSlug(skill) : '';
   const cleanTrending = Math.min(50, Math.max(0, Number(trending) || 0));
+  const banner = loadBannerText();
+
+  const shBanner = `#!/usr/bin/env sh
+set -eu
+printf '\\033[38;2;161;138;255m'
+cat << 'DEEPSKILLS_BANNER'
+${banner}
+DEEPSKILLS_BANNER
+printf '\\033[0m\\n'
+`;
 
   if (cleanSkill) {
-    return `#!/usr/bin/env sh
-set -eu
-BASE='${safeBase}'
+    return `${shBanner}BASE='${safeBase}'
 SKILL='${cleanSkill}'
 DEST=".agents/skills/$SKILL"
 mkdir -p "$DEST"
@@ -410,9 +548,7 @@ echo "Installed $SKILL -> $DEST/SKILL.md"
   }
 
   if (cleanTrending > 0) {
-    return `#!/usr/bin/env sh
-set -eu
-BASE='${safeBase}'
+    return `${shBanner}BASE='${safeBase}'
 COUNT=${cleanTrending}
 echo "Installing top $COUNT trending skills from DeepSkills CDN..."
 node -e '
@@ -436,14 +572,11 @@ const fs = require("node:fs"), path = require("node:path");
 `;
   }
 
-  return `#!/usr/bin/env sh
-set -eu
-BASE='${safeBase}'
+  return `${shBanner}BASE='${safeBase}'
 MCP_URL="$BASE/api/mcp"
-echo ""
-echo "DeepSkills Cloud MCP Installer"
-echo "Remote MCP: $MCP_URL"
-echo "Skill CDN : $BASE/cdn/index.txt  |  $BASE/llms.txt"
+echo "  CLOUD MCP + SKILL CDN SETUP"
+echo "  Remote MCP : $MCP_URL"
+echo "  Skill CDN  : $BASE/cdn/index.txt  |  $BASE/llms.txt"
 echo ""
 node -e '
 const fs = require("node:fs"), path = require("node:path"), os = require("node:os");

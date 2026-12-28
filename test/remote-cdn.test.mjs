@@ -83,8 +83,11 @@ test('Global Skill CDN endpoints return cached text/markdown/json with CORS', as
 
 test('One-line universal installers (/install.ps1 and /install.sh) support MCP setup, single skill, and trending pack', async () => {
   const psAll = await (await fetch(`${base}/install.ps1`)).text();
-  assert.match(psAll, /DeepSkills Cloud MCP Installer/);
+  assert.match(psAll, /CLOUD MCP \+ SKILL CDN SETUP/);
+  assert.match(psAll, /0x2588/);
+  assert.match(psAll, /##########/);
   assert.match(psAll, /\/api\/mcp/);
+  assert.ok(!psAll.includes('-AsHashtable'), 'must remain compatible with Windows PowerShell 5.1');
 
   const psSkill = await (await fetch(`${base}/install.ps1?skill=frontend-design`)).text();
   assert.match(psSkill, /\$skill = 'frontend-design'/);
@@ -95,7 +98,8 @@ test('One-line universal installers (/install.ps1 and /install.sh) support MCP s
   assert.match(psTrend, /\/api\/skills\/trending\?limit=\$count/);
 
   const shAll = await (await fetch(`${base}/install.sh`)).text();
-  assert.match(shAll, /DeepSkills Cloud MCP Installer/);
+  assert.match(shAll, /CLOUD MCP \+ SKILL CDN SETUP/);
+  assert.match(shAll, /██████████/);
   assert.match(shAll, /\/api\/mcp/);
 
   const shSkill = await (await fetch(`${base}/install.sh?skill=frontend-design`)).text();

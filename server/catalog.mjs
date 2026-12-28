@@ -29,7 +29,7 @@ import {
 
 export const dataDir = path.resolve(process.env.DEEPSKILLS_DATA || (process.env.VERCEL ? path.join(os.tmpdir(), 'deepskills') : '.deepskills'));
 mkdirSync(dataDir, { recursive: true });
-export const db = new DatabaseSync(path.join(dataDir, 'catalog.sqlite'));
+export const db = new DatabaseSync(process.env.VERCEL ? ':memory:' : path.join(dataDir, 'catalog.sqlite'));
 
 db.exec(`
   PRAGMA journal_mode=WAL;

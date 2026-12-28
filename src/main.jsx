@@ -4,7 +4,7 @@ import {
   Search, Layers3, Bookmark, PackageCheck, Library, ChevronRight, ArrowUpRight,
   ArrowRight, Command, Grid2X2, Box, RefreshCw, Download, X, FileText, Code2,
   Check, SlidersHorizontal, Folder, Terminal, CircleHelp, Cable, Copy, Flame,
-  Zap, ShieldCheck, Sparkles, ChevronDown,
+  Zap, ShieldCheck, Sparkles, ChevronDown, LayoutList, LayoutGrid,
 } from 'lucide-react';
 import './style.css';
 import { skillIcon } from './skillIcons.js';
@@ -50,10 +50,12 @@ function Art() {
     </g>
     <g transform="translate(178 14)" stroke="url(#edge)" strokeWidth="1.2" strokeLinejoin="round">
       {[72, 48, 24, 0].map((y, i) => <g key={y} transform={`translate(0 ${y})`}>
-        <path d="M0 26 43 3 86 26 43 50Z" fill={i === 3 ? '#7960e5' : '#302557'}/>
-        <path d="M0 26 43 50 43 62 0 38Z" fill="#3a2a72"/>
-        <path d="M86 26 43 50 43 62 86 38Z" fill="#211a44"/>
-        {i === 3 && <path d="M17 26 43 12 69 26 43 41Z" fill="none" stroke="#cabdff"/>}
+        <g className={'hero-layer hero-layer-' + i}>
+          <path d="M0 26 43 3 86 26 43 50Z" fill={i === 3 ? '#7960e5' : '#302557'}/>
+          <path d="M0 26 43 50 43 62 0 38Z" fill="#3a2a72"/>
+          <path d="M86 26 43 50 43 62 86 38Z" fill="#211a44"/>
+          {i === 3 && <path d="M17 26 43 12 69 26 43 41Z" fill="none" stroke="#cabdff"/>}
+        </g>
       </g>)}
     </g>
     <rect width="360" height="170" fill="url(#fade)"/>
@@ -69,6 +71,62 @@ function Badge({ skill }) {
 function TierPill({ score, tier }) {
   const t = tier || (score >= 89 ? 'S' : score >= 80 ? 'A' : 'B');
   return <span className={'tier-pill tier-' + t.toLowerCase()} title={`Quality score ${score}/100`}>{t} · {score}</span>;
+}
+
+function handleCardSpotlight(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+}
+
+function SkillCard({ skill, index, selected, providerColor, onSelect }) {
+  const score = Math.max(0, Math.min(100, Number(skill.quality_score || 0)));
+  const tierCode = (skill.quality_tier || (score >= 89 ? 'S' : score >= 80 ? 'A' : 'B')).toLowerCase();
+  return <button
+    className={`skill-row skill-card tier-card-${tierCode}${selected ? ' selected-row' : ''}`}
+    style={{ '--i': Math.min(index, 12), '--prov': providerColor || '#a18aff', '--score': `${score}%` }}
+    onMouseMove={handleCardSpotlight}
+    onClick={onSelect}
+  >
+    <span className="card-accent-bar" aria-hidden="true"/>
+    <Badge skill={skill}/>
+    <div className="row-body">
+      <div className="row-head">
+        <div className="row-title">
+          <span className="skill-name">{skill.name}</span>
+          {!!skill.verified && <ShieldCheck size={14} className="verified-icon" title="Official verified provider"/>}
+          {!!skill.favorite && <Bookmark size={13} className="fav-icon" fill="currentColor"/>}
+        </div>
+        <div className="row-badges">
+          <TierPill score={score} tier={skill.quality_tier}/>
+          {skill.installs >= 1000 && <span className="install-pill"><Flame size={11}/>{compactNum(skill.installs)}</span>}
+        </div>
+      </div>
+      <p>{skill.description}</p>
+      <div className="row-footer">
+        <div className="row-meta">
+          <span className="source-pill"><i style={{ background: providerColor || '#a18aff' }}/>{skill.provider || skill.source}</span>
+          <span className="cat-tag">{skill.category}</span>
+          {skill.token_estimate > 0 && <span className="tok-tag">~{compactNum(skill.token_estimate)} tok</span>}
+        </div>
+        <div className="quality-track" title={`Quality ${score}/100`} aria-hidden="true"><span className="quality-fill"/></div>
+      </div>
+    </div>
+    <span className="row-arrow-wrap" aria-hidden="true"><ChevronRight className="row-arrow" size={16}/></span>
+  </button>;
+}
+
+function SkeletonList({ layout }) {
+  return <div className={'skill-list' + (layout === 'grid' ? ' skill-grid' : '')} aria-hidden="true">
+    {Array.from({ length: 6 }, (_, i) => <div key={i} className="skill-skeleton" style={{ '--i': i }}>
+      <div className="sk-icon"/>
+      <div className="sk-body">
+        <div className="sk-line sk-title"/>
+        <div className="sk-line sk-desc"/>
+        <div className="sk-line sk-meta"/>
+      </div>
+    </div>)}
+  </div>;
 }
 
 function ResourceView({ kind, onSelect, selected, searchRef }) {
@@ -228,6 +286,7 @@ function App() {
   const [query, setQuery] = useState(''), [category, setCategory] = useState('');
   const [provider, setProvider] = useState(''), [tier, setTier] = useState(''), [sort, setSort] = useState('featured');
   const [verifiedOnly, setVerifiedOnly] = useState(false), [showAllProviders, setShowAllProviders] = useState(false);
+  const [layout, setLayout] = useState('list');
   const [items, setItems] = useState([]), [total, setTotal] = useState(0), [page, setPage] = useState(0);
   const [selected, setSelected] = useState(null), [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -453,6 +512,10 @@ function App() {
                     <option value="trending">Most Trending</option>
                     <option value="name">A – Z</option>
                   </select>}
+                  <div className="layout-toggle" role="group" aria-label="Card layout">
+                    <button className={layout === 'list' ? 'on' : ''} title="List cards" aria-label="List view" onClick={() => setLayout('list')}><LayoutList size={13}/></button>
+                    <button className={layout === 'grid' ? 'on' : ''} title="Grid cards" aria-label="Grid view" onClick={() => setLayout('grid')}><LayoutGrid size={13}/></button>
+                  </div>
                 </>
               )}
             </div>
@@ -468,35 +531,23 @@ function App() {
               : <button onClick={() => { setQuery(''); setCategory(''); setProvider(''); setTier(''); setVerifiedOnly(false); }}>Reset filters</button>}
           </div>}
 
-          <div className="skill-list">
-            {items.map(s => <button key={s.id} className={'skill-row ' + (selected === s.id ? 'selected-row' : '')} onClick={() => setSelected(s.id)}>
-              <Badge skill={s}/>
-              <div className="row-body">
-                <div className="row-title">
-                  <span>{s.name}</span>
-                  {!!s.verified && <ShieldCheck size={13} className="verified-icon" title="Official verified provider"/>}
-                  <TierPill score={s.quality_score} tier={s.quality_tier}/>
-                  {s.installs >= 1000 && <span className="install-pill"><Flame size={11}/>{compactNum(s.installs)}</span>}
-                  {!!s.favorite && <Bookmark size={13} fill="currentColor"/>}
-                </div>
-                <p>{s.description}</p>
-                <div className="row-meta">
-                  <span className="source-tag"><i style={{ background: providers.find(p => p.name === s.provider)?.color || '#a18aff' }}/>{s.provider || s.source}</span>
-                  <span className="meta-divider"/>
-                  <span>{s.category}</span>
-                  {s.token_estimate > 0 && <><span className="meta-divider"/><span>~{compactNum(s.token_estimate)} tok</span></>}
-                </div>
-              </div>
-              <ChevronRight className="row-arrow" size={16}/>
-            </button>)}
-          </div>
+          {loading && !items.length ? <SkeletonList layout={layout}/> : <div key={`${view}-${category}-${provider}-${tier}-${sort}-${verifiedOnly}-${page}-${layout}`} className={'skill-list' + (layout === 'grid' ? ' skill-grid' : '')}>
+            {items.map((s, idx) => <SkillCard
+              key={s.id}
+              skill={s}
+              index={idx}
+              selected={selected === s.id}
+              providerColor={providers.find(p => p.name === s.provider)?.color || '#a18aff'}
+              onSelect={() => setSelected(s.id)}
+            />)}
+          </div>}
           {total > 30 && <div className="pagination"><button disabled={!page} onClick={() => setPage(p => p - 1)}>Previous</button><span>{page + 1} / {Math.ceil(total / 30)}</span><button disabled={(page + 1) * 30 >= total} onClick={() => setPage(p => p + 1)}>Next <ArrowRight size={14}/></button></div>}
           </>}
         </main>
 
         <aside className="inspector">
           <div className="inspector-bar"><span><Layers3 size={15}/> INSPECTOR</span><span className="inspector-dot"/></div>
-          {resourceView ? <ResourceInspector resource={resource} kind={view} onSkill={s => { navigate('library'); setQuery(s.name); setSelected(s.id); }}/> : detail && current ? <>
+          {resourceView ? <ResourceInspector resource={resource} kind={view} onSkill={s => { navigate('library'); setQuery(s.name); setSelected(s.id); }}/> : detail && current ? <div key={detail.id} className="inspector-detail">
             <div className="detail-top"><Badge skill={detail}/><div className="detail-actions">
               <button className="icon-button" title="Copy distilled instructions for AI" onClick={() => copyDistilled(detail)}><Copy size={16}/></button>
               <button className={'icon-button ' + (current.favorite ? 'lit' : '')} title="Toggle saved skill" onClick={() => favorite(selected)}><Bookmark size={17} fill={current.favorite ? 'currentColor' : 'none'}/></button>
@@ -526,7 +577,7 @@ function App() {
               <div className="detail-label">WORKFLOW PREVIEW</div>
               <pre className="preview">{detail.content.replace(/^---[\s\S]*?\n---\s*/, '').slice(0, 1400)}</pre>
             </> : <pre className="preview full">{detail.content}</pre>}
-          </> : <div className="inspector-empty"><FileText size={22}/> Select a skill to inspect its details.</div>}
+          </div> : <div className="inspector-empty"><FileText size={22}/> Select a skill to inspect its details.</div>}
         </aside>
       </div>
     </div>
